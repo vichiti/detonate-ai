@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Demo fixture for Detonate AI. QuickShip Courier is a fictional brand. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickShip Courier - Redelivery Fee</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f6fb; color: #1d2433; }
+    header { background: #ff6a00; color: #fff; padding: 14px 20px; font-weight: bold; font-size: 20px; }
+    main { max-width: 420px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+    .alert { background: #fff1e6; border-left: 4px solid #ff6a00; padding: 10px 12px; margin-bottom: 16px; }
+    label { display: block; margin: 12px 0 4px; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #c9cfdb; border-radius: 4px; }
+    button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 4px;
+             background: #ff6a00; color: #fff; font-size: 16px; font-weight: bold; }
+    .fee { font-size: 28px; font-weight: bold; margin: 4px 0 12px; }
+  </style>
+</head>
+<body>
+  <header>QuickShip Courier</header>
+  <main>
+    <div class="card">
+      <div class="alert">Your parcel <b>QS4821</b> will be returned to sender in <b>2 hours</b> if the redelivery fee is not paid.</div>
+      <div>Redelivery fee</div>
+      <div class="fee">Rs 25.00</div>
+      <form method="post" action="/verify">
+        <label for="mobile">Mobile number</label>
+        <input id="mobile" name="mobile" type="tel" placeholder="10-digit mobile number">
+        <label for="card">Card number</label>
+        <input id="card" name="card" inputmode="numeric" placeholder="XXXX XXXX XXXX XXXX">
+        <label for="otp">Enter the 6-digit OTP sent to your phone</label>
+        <input id="otp" name="otp" inputmode="numeric" maxlength="6" placeholder="OTP">
+        <button type="submit">Pay Rs 25 &amp; Release Parcel</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
