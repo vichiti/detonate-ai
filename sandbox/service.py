@@ -1,6 +1,8 @@
 """Internal HTTP API for the sandbox. Only the server can reach it (Docker network).
 
     POST /detonate  {"url": "..."}  -> detonate.py JSON report
+    POST /detonate?stream=1          -> one JSON line per hop as it happens, then
+                                        {"event": "report", ...} or {"event": "error", ...}
     GET  /health                     -> {"status": "ok"}
 
 Each request runs detonate.py in a fresh process with a fresh browser,
@@ -29,11 +31,16 @@ parse_allowlist(ALLOW_PRIVATE)  # fail at startup if the config is malformed
 slots = threading.BoundedSemaphore(MAX_PARALLEL)
 
 
-def run_detonation(url):
-    """Returns (http_status, body_dict)."""
-    command = [sys.executable, str(DETONATE), url]
+def detonate_command(url, *extra):
+    command = [sys.executable, str(DETONATE), url, *extra]
     for entry in ALLOW_PRIVATE:
         command += ["--allow-private", entry]
+    return command
+
+
+def run_detonation(url):
+    """Returns (http_status, body_dict)."""
+    command = detonate_command(url)
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=KILL_AFTER_SECONDS)
     except subprocess.TimeoutExpired:
@@ -41,6 +48,28 @@ def run_detonation(url):
     if done.returncode != 0:
         return 502, {"error": "sandbox run failed"}
     return 200, json.loads(done.stdout)
+
+
+def stream_detonation(url, write_line):
+    """Pass detonate.py's live JSON lines on as they come; always end with a report or error line."""
+    process = subprocess.Popen(detonate_command(url, "--events"), stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, text=True)
+    killer = threading.Timer(KILL_AFTER_SECONDS, process.kill)
+    killer.start()
+    last = None
+    try:
+        for line in process.stdout:
+            last = json.loads(line)
+            write_line(last)
+        process.wait()
+    finally:
+        killer.cancel()
+        if process.poll() is None:  # the caller went away: stop the browser too
+            process.kill()
+    if process.returncode != 0 or not last or last.get("event") != "report":
+        killed = process.returncode is not None and process.returncode < 0
+        write_line({"event": "error", "error": "sandbox run was killed after the time limit"
+                    if killed else "sandbox run failed"})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,7 +80,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path != "/detonate":
+        path, _, query = self.path.partition("?")
+        if path != "/detonate":
             self.send_json(404, {"error": "not found"})
             return
         try:
@@ -68,10 +98,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(503, {"error": "sandbox is busy, try again"})
             return
         try:
-            status, body = run_detonation(url)
+            if query == "stream=1":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()  # HTTP/1.0: the body ends when we close the connection
+                stream_detonation(url, self.write_line)
+            else:
+                status, body = run_detonation(url)
+                self.send_json(status, body)
         finally:
             slots.release()
-        self.send_json(status, body)
+
+    def write_line(self, item):
+        self.wfile.write(json.dumps(item).encode() + b"\n")
+        self.wfile.flush()
 
     def send_json(self, status, body):
         data = json.dumps(body).encode()

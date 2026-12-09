@@ -470,7 +470,7 @@ def test_every_rule_has_a_test():
     """Each reason code in rules.py must be asserted by name somewhere in the tests."""
     import re
     rules_source = (Path(__file__).parents[1] / "app" / "guardian" / "rules.py").read_text()
-    rule_codes = set(re.findall(r'"((?:link|bill|doc|domain|contract)\.[a-z_]+)"', rules_source))
+    rule_codes = set(re.findall(r'"((?:link|bill|doc|domain|contract|text)\.[a-z_]+)"', rules_source))
     # every test file, minus this test itself (which would otherwise "mention" nothing useful)
     this_file = Path(__file__).read_text().split("def test_every_rule_has_a_test")[0]
     others = [p.read_text() for p in Path(__file__).parent.glob("test_*.py") if p.name != "test_rules.py"]

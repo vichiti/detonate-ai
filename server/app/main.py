@@ -1,15 +1,22 @@
 """Detonate AI API server."""
 
+import asyncio
+import json
+from contextlib import AsyncExitStack, asynccontextmanager
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import httpx2
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.agents.bill import MAX_BYTES, UnsupportedFile, check_bill_file, claude_client
 from app.agents.contract import UnsupportedContract, scan_contract
 from app.checks.domain import DomainChecker, domain_checker
-from app.guardian.rules import check_link
+from app.jobs import jobs
+from app.orchestrator import FILE_TYPES, run_check
+from app.agents.link import SandboxProblem, check_link_url
 from app.sandbox_client import sandbox_client
 
 app = FastAPI(title="Detonate AI")
@@ -43,27 +50,10 @@ async def detonate(
 
     The sandbox decides which addresses are reachable; callers can't change that.
     """
-    first_host = checker.start(body.url)  # domain checks run while the sandbox works
     try:
-        try:
-            response = await client.post("/detonate", json={"url": body.url})
-        except httpx2.TimeoutException:
-            raise HTTPException(504, "sandbox did not answer in time")
-        except httpx2.HTTPError:
-            raise HTTPException(502, "sandbox is unavailable")
-
-        if response.status_code == 200:
-            report = response.json()
-            report["domain_checks"] = await checker.finish(body.url, report, first_host)
-            report["verdict"] = check_link(report).to_dict()  # rules.py has the final say
-            return report
-        if response.status_code == 400:
-            raise HTTPException(422, response.json().get("error", "invalid url"))
-        if response.status_code in (503, 504):
-            raise HTTPException(response.status_code, response.json().get("error", "sandbox busy"))
-        raise HTTPException(502, "sandbox run failed")
-    finally:
-        first_host.cancel()  # no-op if it already finished
+        return await check_link_url(body.url, client, checker)
+    except SandboxProblem as problem:
+        raise HTTPException(problem.status, str(problem))
 
 
 @app.post("/check-bill")
@@ -90,3 +80,90 @@ async def scan_contract_upload(file: UploadFile, client=Depends(claude_client)):
         return await scan_contract(data, client)
     except UnsupportedContract as exc:
         raise HTTPException(422, str(exc))
+
+
+# ---------------------------------------------------------------- one entry point for everything
+
+MAX_TEXT = 5000
+
+
+@asynccontextmanager
+async def job_tools():
+    """Fresh clients for one background check (the request that started it may be long gone).
+
+    Uses the same dependencies as the endpoints above, so tests can swap them the same way.
+    """
+    async with AsyncExitStack() as stack:
+        def open_dependency(dependency):
+            provider = app.dependency_overrides.get(dependency, dependency)
+            return stack.enter_async_context(asynccontextmanager(provider)())
+        yield SimpleNamespace(sandbox=await open_dependency(sandbox_client),
+                              checker=await open_dependency(domain_checker),
+                              claude=await open_dependency(claude_client))
+
+
+async def run_job(job, **inputs):
+    try:
+        async with job_tools() as tools:
+            verdict = await run_check(tools, job.publish, **inputs)
+        await job.finish("verdict", {"id": job.id, **verdict})
+    except Exception:  # never leave a subscriber waiting forever
+        await job.finish("error", {"id": job.id, "error": "the check failed, please try again"})
+        raise
+
+
+@app.post("/check", status_code=202)
+async def check(text: str | None = Form(None, max_length=MAX_TEXT), file: UploadFile | None = None,
+                wait: bool = False):
+    """Paste a message or link (text), or upload a bill or agreement (file). One verdict for all of it.
+
+    Returns at once with the job id and where to follow its progress (Server-Sent Events).
+    With ?wait=true it returns the final verdict instead.
+    """
+    if (text is None or not text.strip()) == (file is None):
+        raise HTTPException(422, "Send either text or a file")
+    if file is not None:
+        if file.content_type not in FILE_TYPES:
+            raise HTTPException(422, "Upload a PDF, PNG or JPEG")
+        data = await file.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise HTTPException(413, "File is larger than 10 MB")
+        inputs = {"data": data, "content_type": file.content_type}
+    else:
+        inputs = {"text": text}
+
+    job = jobs.create()
+    job.task = asyncio.create_task(run_job(job, **inputs))
+    if wait:
+        await asyncio.wait([job.task])
+        name, data = job.events[-1]
+        return JSONResponse(data, status_code=200 if name == "verdict" else 500)
+    return {"id": job.id, "events": f"/check/{job.id}/events", "result": f"/check/{job.id}"}
+
+
+def find_job(job_id):
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "No such check (they are kept for 10 minutes)")
+    return job
+
+
+@app.get("/check/{job_id}")
+async def check_result(job_id: str):
+    job = find_job(job_id)
+    return {"id": job.id, "status": "done" if job.done else "running", "verdict": job.result}
+
+
+@app.get("/check/{job_id}/events")
+async def check_events(job_id: str):
+    """Live progress as Server-Sent Events: step, hop, then verdict (or error). Replays from the start."""
+    job = find_job(job_id)
+
+    async def stream():
+        number = 0
+        async for name, data in job.follow():
+            number += 1
+            yield f"id: {number}\nevent: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

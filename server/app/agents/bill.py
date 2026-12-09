@@ -45,6 +45,10 @@ In `concerns`, list anything that looks like a payment scam, in one short senten
 
 NULLABLE_STRING = {"type": ["string", "null"]}
 
+# The API allows at most 16 nullable (union-typed) fields in one schema, so fields inside line items
+# and taxes are plain strings, "" when not printed; blanks_to_none() turns "" back into None.
+OPTIONAL_STRING = {"type": "string", "description": "Empty string if not printed"}
+
 INVOICE_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -68,10 +72,10 @@ INVOICE_SCHEMA = {
                 "required": ["description", "hsn", "quantity", "rate", "amount"],
                 "properties": {
                     "description": {"type": "string"},
-                    "hsn": NULLABLE_STRING,
-                    "quantity": NULLABLE_STRING,
-                    "rate": NULLABLE_STRING,
-                    "amount": NULLABLE_STRING,
+                    "hsn": OPTIONAL_STRING,
+                    "quantity": OPTIONAL_STRING,
+                    "rate": OPTIONAL_STRING,
+                    "amount": OPTIONAL_STRING,
                 },
             },
         },
@@ -84,8 +88,8 @@ INVOICE_SCHEMA = {
                 "required": ["name", "rate_percent", "amount"],
                 "properties": {
                     "name": {"type": "string", "description": "CGST, SGST, UTGST or IGST"},
-                    "rate_percent": NULLABLE_STRING,
-                    "amount": NULLABLE_STRING,
+                    "rate_percent": OPTIONAL_STRING,
+                    "amount": OPTIONAL_STRING,
                 },
             },
         },
@@ -182,9 +186,18 @@ async def extract_invoice(client, pages):
         return None, "error: Claude's answer was cut off"
     text = next((block.text for block in response.content if block.type == "text"), None)
     try:
-        return json.loads(text), "ok"
+        return blanks_to_none(json.loads(text)), "ok"
     except (TypeError, json.JSONDecodeError):
         return None, "error: Claude's answer was not valid JSON"
+
+
+def blanks_to_none(value):
+    """'' (not printed) -> None, everywhere in the extracted invoice."""
+    if isinstance(value, dict):
+        return {key: blanks_to_none(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [blanks_to_none(item) for item in value]
+    return None if isinstance(value, str) and not value.strip() else value
 
 
 AI_LEVELS = {"SAFE": Level.SAFE, "CAUTION": Level.CAUTION, "DANGER": Level.DANGER}

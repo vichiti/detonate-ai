@@ -1,10 +1,13 @@
 """Open a suspicious link in a locked-down Chromium and report what it does.
 
-    python detonate.py <url> [--allow-private host:port ...]
+    python detonate.py <url> [--allow-private host:port ...] [--events]
 
 Prints JSON: every hop (url, status, how we got there), a screenshot per
 rendered page, sensitive forms, blocked requests and blocked downloads.
 The page is untrusted: we only observe it, never type into it or click.
+
+With --events it prints one JSON line per hop the moment the browser starts it,
+then a last line with the full report, so callers can show progress live.
 """
 
 import argparse
@@ -40,8 +43,9 @@ NAVIGATION_REASONS = {
 class Detonation:
     """Collects what happens while one link is opened."""
 
-    def __init__(self, url, allow):
+    def __init__(self, url, allow, on_hop=None):
         self.allow = allow
+        self.on_hop = on_hop  # called with each new hop, for live progress
         self.result = {
             "input_url": url,
             "final_url": None,
@@ -109,6 +113,8 @@ class Detonation:
         hops.append(hop)
         self.hop_by_request[request] = hop
         self.last_navigation = time.monotonic()
+        if self.on_hop:
+            self.on_hop({"index": hop["index"], "url": hop["url"], "arrived_by": arrived_by})
 
     def on_response(self, response):
         hop = self.hop_by_request.get(response.request)
@@ -202,12 +208,12 @@ class Detonation:
             await proxy.close()
 
 
-async def detonate(url, allow=(), deadline=DEADLINE_SECONDS):
+async def detonate(url, allow=(), deadline=DEADLINE_SECONDS, on_hop=None):
     """Open url in the sandbox browser and return the report as a dict."""
     error = check_input_url(url)
     if error:
         raise ValueError(error)
-    job = Detonation(url, parse_allowlist(allow))
+    job = Detonation(url, parse_allowlist(allow), on_hop)
     async with async_playwright() as playwright:
         try:
             await asyncio.wait_for(job.run(playwright, url), timeout=deadline)
@@ -222,13 +228,19 @@ def main():
     parser.add_argument("--allow-private", action="append", default=[], metavar="HOST:PORT",
                         help="private address the browser may still reach (demo server only)")
     parser.add_argument("--deadline", type=float, default=DEADLINE_SECONDS)
+    parser.add_argument("--events", action="store_true", help="print each hop live as a JSON line")
     args = parser.parse_args()
+
+    def print_hop(hop):
+        print(json.dumps({"event": "hop", "hop": hop}), flush=True)
+
     try:
-        report = asyncio.run(detonate(args.url, args.allow_private, args.deadline))
+        report = asyncio.run(detonate(args.url, args.allow_private, args.deadline,
+                                      on_hop=print_hop if args.events else None))
     except ValueError as exc:
         print(json.dumps({"error": str(exc)}))
         sys.exit(2)
-    print(json.dumps(report))
+    print(json.dumps({"event": "report", "report": report} if args.events else report))
 
 
 if __name__ == "__main__":

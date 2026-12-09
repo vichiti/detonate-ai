@@ -198,3 +198,28 @@ def test_broken_pdf(client):
 def test_too_big(client):
     no_claude()
     assert upload(client, "big.pdf", "application/pdf", b"0" * (10 * 1024 * 1024 + 1)).status_code == 413
+
+
+def count_unions(schema):
+    """Fields whose type is a list (e.g. ["string", "null"]) or anyOf, anywhere in the schema."""
+    if isinstance(schema, dict):
+        own = isinstance(schema.get("type"), list) or "anyOf" in schema
+        return own + sum(count_unions(v) for v in schema.values())
+    if isinstance(schema, list):
+        return sum(count_unions(v) for v in schema)
+    return 0
+
+
+def test_schemas_fit_the_api_limit_on_nullable_fields():
+    """The Claude API rejects (400) a structured-output schema with more than 16 union-typed fields."""
+    from app.agents.bill import INVOICE_SCHEMA
+    from app.agents.contract import findings_schema
+    from app.orchestrator import CLASSIFY_SCHEMA
+    for schema in (INVOICE_SCHEMA, findings_schema(["c_001"]), CLASSIFY_SCHEMA):
+        assert count_unions(schema) <= 16
+
+
+def test_blank_sub_fields_become_none():
+    from app.agents.bill import blanks_to_none
+    assert blanks_to_none({"line_items": [{"description": "Rice", "hsn": "", "rate": " "}], "notes": None}) == \
+        {"line_items": [{"description": "Rice", "hsn": None, "rate": None}], "notes": None}

@@ -290,6 +290,29 @@ def check_contract(text, prescan=()):
     return found.verdict()
 
 
+# ---------------------------------------------------------------- messages (SMS, WhatsApp, email text)
+
+PRESSURE_WORDS = re.compile(
+    r"\b(urgent|immediately|pay now|act now|on hold|last chance|final notice|within \d+ (hours?|minutes?)"
+    r"|will be (blocked|suspended|cancelled|returned)|kyc (update|expired?)|unpaid fee|redelivery fee"
+    r"|तुरंत|अभी भुगतान|ब्लॉक हो जाएगा)", re.IGNORECASE)
+PAYMENT_WORDS = re.compile(r"\b(pay|payment|fee|rs\.?|inr|refund|upi|card|otp)\b|₹|भुगतान|शुल्क", re.IGNORECASE)
+
+
+def check_text(text, links=(), prescan=()):
+    """The pasted message itself: pressure words, payment links and hidden tricks."""
+    found = Reasons()
+    pressure = sorted({m.group(0).lower() for m in PRESSURE_WORDS.finditer(text)})
+    if pressure:
+        found.add("text.urgent_pressure", CAUTION,
+                  f"The message rushes you: {', '.join(pressure)}. Scammers use pressure so you don't stop to check.")
+    if links and PAYMENT_WORDS.search(text):
+        found.add("text.pay_by_link", CAUTION,
+                  "The message asks for money and gives a link. Pay only from the official app or website you already use.")
+    add_prescan_reasons(found, prescan)
+    return found.verdict()
+
+
 # ---------------------------------------------------------------- AI meets rules
 
 

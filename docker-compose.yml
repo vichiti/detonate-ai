@@ -32,7 +32,7 @@ services:
       target: runtime
     environment:
       # Only private address the browser may reach: our own demo site.
-      SANDBOX_ALLOW_PRIVATE: demo-site:8090
+      SANDBOX_ALLOW_PRIVATE: demo-site:8090,quickshlp-courier.test:8090
     networks: [sandbox_net]  # no ports published to the host
     <<: &sandbox-hardening
       init: true  # tiny init as PID 1 so "docker compose down" stops it at once
@@ -58,7 +58,10 @@ services:
     volumes:
       - ./demo-samples/phishing_site:/site:ro
     read_only: true
-    networks: [sandbox_net]
+    networks:
+      sandbox_net:
+        # The scam SMS links here. A look-alike of quickship; .test is never a real domain.
+        aliases: [quickshlp-courier.test]
 
   # Browser tests in the real hardened container:
   #   docker compose --profile test run --rm sandbox-tests

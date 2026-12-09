@@ -4,6 +4,9 @@ scam detection
 ## Layout
 - `server/` — FastAPI backend
   - `app/agents/bill.py` — Bill Agent: Claude reads the bill, Python checks it (`POST /check-bill`)
+  - `app/orchestrator.py` — one entry point: classifies the input (Claude Haiku 5.5 or plain Python), runs the helpers in parallel, final verdict (`POST /check`, live progress at `GET /check/{id}/events`)
+  - `app/guardian/final.py` — combines every part's verdict; fixed English + Hindi headlines
+  - `app/agents/link.py` — link helper: sandbox (hops streamed live) + domain checks + link rules
   - `app/agents/contract.py` — Contract Agent: trap clauses with page boxes, English + Hindi (`POST /scan-contract`)
   - `app/skills/contract-traps/` — the trap list and judging guide the Contract Agent uses
   - `app/checks/bill.py` — invoice maths, amount in words, GST slabs, GSTIN, IFSC, payee, urgency

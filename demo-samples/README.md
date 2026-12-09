@@ -18,7 +18,11 @@ All people, addresses, GSTINs and UPI IDs are fictional; `@sunbank` is not a rea
 
 ## QuickShip SMS flow
 
-`phishing_site/sms.txt` holds the SMS text. Start the server (Python standard library only):
+`phishing_site/sms.txt` holds the SMS text. Its link, `http://quickshlp-courier.test:8090/s/qs4821`,
+is a look-alike of QuickShip. In Docker Compose it reaches the demo site through a network alias
+(`.test` is reserved and can never be a real domain), so pasting the SMS into `POST /check` works.
+
+To open the site yourself, start the server (Python standard library only):
 
 ```bash
 python3 phishing_site/server.py
