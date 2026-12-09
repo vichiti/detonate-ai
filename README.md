@@ -1,0 +1,2 @@
+# detonate-ai
+scam detection
