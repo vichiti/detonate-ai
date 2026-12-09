@@ -7,12 +7,18 @@ from enum import IntEnum
 class Level(IntEnum):
     """Ordered so that max() picks the riskier one."""
 
-    GREEN = 0
-    AMBER = 1
-    RED = 2
+    SAFE = 0      # nothing found
+    CAUTION = 1   # something odd: look closer
+    DANGER = 2    # very likely a scam
+    BLOCK = 3     # do not proceed: it attacks us or is a known threat
 
     def __str__(self):
         return self.name.lower()
+
+    @property
+    def colour(self):
+        """The red / amber / green the UI shows."""
+        return {0: "green", 1: "amber", 2: "red", 3: "red"}[self.value]
 
 
 @dataclass(frozen=True)
@@ -31,18 +37,19 @@ class Verdict:
     level: Level
     reasons: list[Reason] = field(default_factory=list)
     ai_level: Level | None = None
-    ai_tried_to_lower: bool = False  # the AI asked for a safer level than the rules allow
+    rule_override: bool = False      # the AI said safer; the rules overruled it
     ai_ignored: bool = False         # the item tried to instruct the AI, so its opinion wasn't used
 
     @classmethod
     def from_reasons(cls, reasons):
-        return cls(level=max((r.level for r in reasons), default=Level.GREEN), reasons=list(reasons))
+        return cls(level=max((r.level for r in reasons), default=Level.SAFE), reasons=list(reasons))
 
     def to_dict(self):
         return {
             "level": str(self.level),
+            "colour": self.level.colour,
             "reasons": [r.to_dict() for r in self.reasons],
             "ai_level": None if self.ai_level is None else str(self.ai_level),
-            "ai_tried_to_lower": self.ai_tried_to_lower,
+            "rule_override": self.rule_override,
             "ai_ignored": self.ai_ignored,
         }

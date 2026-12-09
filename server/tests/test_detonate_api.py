@@ -76,16 +76,16 @@ def test_returns_sandbox_report_with_verdict(client):
     verdict = body.pop("verdict")
     assert body.pop("domain_checks") == FakeChecker.RESULT
     assert body == REPORT
-    assert verdict["level"] == "amber"  # no hops = not checked fully, never green
+    assert verdict["level"] == "caution"  # no hops = not checked fully, never safe
     assert seen[0].url.path == "/detonate"
     assert seen[0].read() == b'{"url":"https://quickship.example/s/qs4821"}'
 
 
-def test_demo_sample_1_verdict_is_red(client):
+def test_demo_sample_1_verdict_is_danger(client):
     report = json.loads((Path(__file__).parent / "fixtures" / "quickship_report.json").read_text())
     use_fake_sandbox(lambda request: httpx2.Response(200, json=report))
     verdict = client.post("/detonate", json={"url": "http://demo-site:8090/s/qs4821"}).json()["verdict"]
-    assert verdict["level"] == "red"
+    assert verdict["level"] == "danger"
     assert "link.card_and_otp_together" in {r["code"] for r in verdict["reasons"]}
 
 
@@ -159,5 +159,5 @@ def test_domain_check_results_reach_the_verdict(client):
                                   "arrived_by": "initial", "screenshot": "x", "forms": []}]}
     use_fake_sandbox(lambda request: httpx2.Response(200, json=report))
     verdict = client.post("/detonate", json={"url": "https://a.example/"}).json()["verdict"]
-    assert verdict["level"] == "red"
+    assert verdict["level"] == "block"
     assert {r["code"] for r in verdict["reasons"]} == {"domain.on_blocklist"}

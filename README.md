@@ -3,7 +3,8 @@ scam detection
 
 ## Layout
 - `server/` — FastAPI backend
-  - `app/guardian/rules.py` — plain-Python red/amber/green rules, final say on every verdict
+  - `app/guardian/prescan.py` — finds hidden tricks in PDFs and images before any AI reads them
+  - `app/guardian/rules.py` — plain-Python rules (SAFE < CAUTION < DANGER < BLOCK), final say on every verdict
   - `app/checks/domain.py` — domain age (RDAP), TLS certificate, Safe Browsing, VirusTotal, look-alikes, punycode, shorteners
 - `sandbox/` — locked-down Chromium that opens suspicious links (see [sandbox/README.md](sandbox/README.md))
 - `frontend/` — Vue 3 + Vite + Tailwind
@@ -36,7 +37,7 @@ Sandbox browser tests (run inside the hardened container):
 docker compose --profile test run --rm --build sandbox-tests
 ```
 
-Server tests:
+Server tests (the image OCR tests need Tesseract: `brew install tesseract` on macOS; without it they are skipped):
 
 ```bash
 cd server && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest
