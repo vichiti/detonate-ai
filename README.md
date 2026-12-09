@@ -3,6 +3,8 @@ scam detection
 
 ## Layout
 - `server/` — FastAPI backend
+  - `app/agents/bill.py` — Bill Agent: Claude reads the bill, Python checks it (`POST /check-bill`)
+  - `app/checks/bill.py` — invoice maths, amount in words, GST slabs, GSTIN, IFSC, payee, urgency
   - `app/guardian/prescan.py` — finds hidden tricks in PDFs and images before any AI reads them
   - `app/guardian/rules.py` — plain-Python rules (SAFE < CAUTION < DANGER < BLOCK), final say on every verdict
   - `app/checks/domain.py` — domain age (RDAP), TLS certificate, Safe Browsing, VirusTotal, look-alikes, punycode, shorteners
@@ -12,8 +14,9 @@ scam detection
 
 ## Run locally
 
-Copy the env template and fill in your keys. `SAFE_BROWSING_KEY` and `VIRUSTOTAL_KEY` are optional;
-without them those two checks are skipped. VirusTotal is only asked about links, never sent them.
+Copy the env template and fill in your keys. All keys are optional. Without `ANTHROPIC_API_KEY`
+bills are checked by the Python rules only and can't be marked safe. Without `SAFE_BROWSING_KEY` and
+`VIRUSTOTAL_KEY` those two checks are skipped. VirusTotal is only asked about links, never sent them.
 
 ```bash
 cp .env.example .env
@@ -37,7 +40,7 @@ Sandbox browser tests (run inside the hardened container):
 docker compose --profile test run --rm --build sandbox-tests
 ```
 
-Server tests (the image OCR tests need Tesseract: `brew install tesseract` on macOS; without it they are skipped):
+Server tests (need Tesseract and zbar: `brew install tesseract zbar` on macOS; no API key needed):
 
 ```bash
 cd server && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest

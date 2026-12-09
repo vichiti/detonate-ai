@@ -231,8 +231,19 @@ def reveal(image):
     return difference.point(lambda v: 0 if v > 2 else 255)
 
 
-def ocr_words(image):
-    return {w.lower() for w in re.findall(r"[A-Za-z]{3,}", pytesseract.image_to_string(image))}
+def faint_words(original, revealed):
+    """Words readable in the revealed image that have almost no contrast in the original."""
+    grey = ImageOps.grayscale(original.convert("RGB"))
+    data = pytesseract.image_to_data(revealed, output_type=pytesseract.Output.DICT)
+    words = []
+    for word, conf, x, y, w, h in zip(data["text"], data["conf"], data["left"], data["top"],
+                                      data["width"], data["height"]):
+        if float(conf) < 60 or not re.fullmatch(r"[A-Za-z]{3,}\W?", word.strip()):
+            continue
+        darkest, lightest = grey.crop((x, y, x + w, y + h)).getextrema()
+        if lightest - darkest < MIN_CONTRAST:  # a person can't see it; an AI can
+            words.append(word.strip())
+    return words
 
 
 def prescan_image(data):
@@ -248,16 +259,15 @@ def prescan_image(data):
         findings += prescan_text(text)
 
     image = ImageOps.exif_transpose(image)
+    revealed = reveal(image)
     try:
-        seen = ocr_words(image)
-        revealed_text = pytesseract.image_to_string(reveal(image))
+        revealed_text = pytesseract.image_to_string(revealed)
+        hidden = faint_words(image, revealed)
     except pytesseract.TesseractNotFoundError:
         return findings + [PrescanFinding("ocr_unavailable", "", detail="Tesseract is not installed")]
 
-    hidden = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", revealed_text)} - seen
-    if len(hidden) >= 3:  # a word or two can differ by OCR noise alone
-        findings.append(PrescanFinding("faint_text", " ".join(revealed_text.split())[:300],
-                                       detail="Text only visible after boosting contrast: "
-                                       + ", ".join(sorted(hidden)[:10])))
+    if len(hidden) >= 2:  # one stray word can be OCR noise
+        findings.append(PrescanFinding("faint_text", " ".join(hidden)[:300],
+                                       detail="Text with almost no contrast: a person can't see it, an AI can read it"))
     findings += prescan_text(revealed_text)
     return findings[:MAX_FINDINGS]

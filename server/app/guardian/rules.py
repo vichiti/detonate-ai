@@ -170,8 +170,19 @@ class BillFacts:
     printed_upi_id: str | None = None
     printed_total: Decimal | None = None
     qr_links: list[str] = field(default_factory=list)  # decoded QR contents
-    maths_ok: bool | None = None                       # items, tax and total add up
+    maths_ok: bool | None = None                       # line items add up to the subtotal
     gstin: str | None = None
+    # Filled in by app/checks/bill.py. None = couldn't check, so no rule fires.
+    vendor_name: str | None = None
+    totals_ok: bool | None = None                      # subtotal + tax = grand total
+    words_ok: bool | None = None                       # amount in words = grand total
+    gst_rate_problem: str | None = None
+    gstin_state_problem: str | None = None
+    ifsc_ok: bool | None = None
+    payee_matches_vendor: bool | None = None           # "Pay to" name is the seller
+    urgency_phrases: list[str] = field(default_factory=list)
+    extraction_mismatch: list[str] = field(default_factory=list)  # AI read something not in the PDF
+    not_fully_checked: str | None = None               # why part of the bill couldn't be read
 
 
 GSTIN_FORMAT = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
@@ -201,7 +212,7 @@ def check_bill(facts, prescan=()):
         wrong_id = facts.printed_upi_id and payee_id.lower() != facts.printed_upi_id.lower()
         wrong_name = facts.printed_payee and payee_name and not same_name(payee_name, facts.printed_payee)
         if wrong_id or wrong_name:
-            found.add("bill.qr_pays_someone_else", DANGER,
+            found.add("bill.qr_pays_someone_else", BLOCK,
                       f"The bill says pay {facts.printed_payee or facts.printed_upi_id}, "
                       f"but the QR code pays {payee_name or '?'} ({payee_id}).")
         if facts.printed_total is not None and "am" in upi:
@@ -213,10 +224,32 @@ def check_bill(facts, prescan=()):
                 found.add("bill.qr_amount_differs", DANGER,
                           f"The QR code charges Rs {upi['am']}, but the bill total is Rs {facts.printed_total}.")
 
+    if facts.payee_matches_vendor is False:
+        found.add("bill.payee_not_vendor", BLOCK,
+                  f"The bill is from {facts.vendor_name}, but asks you to pay {facts.printed_payee}.")
     if facts.maths_ok is False:
-        found.add("bill.maths_wrong", CAUTION, "The items, tax and total on the bill don't add up.")
+        found.add("bill.maths_wrong", CAUTION, "The line items don't add up to the subtotal.")
+    if facts.totals_ok is False:
+        found.add("bill.total_wrong", CAUTION, "Subtotal plus tax doesn't equal the grand total.")
+    if facts.words_ok is False:
+        found.add("bill.amount_words_differ", CAUTION, "The amount in words is different from the total.")
+    if facts.gst_rate_problem:
+        found.add("bill.gst_rate_invalid", CAUTION, f"GST looks wrong: {facts.gst_rate_problem}")
     if facts.gstin and not gstin_is_valid(facts.gstin):
         found.add("bill.gstin_invalid", CAUTION, f"The GSTIN {facts.gstin} is not valid.")
+    if facts.gstin_state_problem:
+        found.add("bill.gstin_wrong_state", CAUTION, facts.gstin_state_problem)
+    if facts.ifsc_ok is False:
+        found.add("bill.ifsc_invalid", CAUTION, "The bank IFSC code is not in a valid format.")
+    if facts.urgency_phrases:
+        found.add("bill.urgent_pressure", CAUTION,
+                  f"The bill pushes you to hurry: {', '.join(facts.urgency_phrases[:3])}.")
+    if facts.extraction_mismatch:
+        found.add("bill.extraction_mismatch", CAUTION,
+                  f"What the AI read doesn't match the PDF text ({', '.join(facts.extraction_mismatch)}).")
+    if facts.not_fully_checked:
+        found.add("bill.not_fully_checked", CAUTION,
+                  f"Part of the bill could not be checked, so it can't be marked safe: {facts.not_fully_checked}")
 
     add_prescan_reasons(found, prescan)
     return found.verdict()

@@ -1,0 +1,60 @@
+# Facts the bill checks compare against. Edit here, not in code.
+
+# GST rates in percent (CGST + SGST together, or IGST). Slabs after the 2025 GST reform.
+slabs = [0, 0.25, 3, 5, 18, 40]
+
+# A few HSN codes and their total GST rate. Only codes listed here are checked.
+# Examples for the demo invoice; extend from the official GST rate schedule.
+[hsn_rates]
+"9403" = 18  # furniture
+"9405" = 18  # lamps and light fittings
+"8536" = 18  # switches, sockets, extension boards
+
+# GST state codes (first two digits of a GSTIN).
+[states]
+"01" = "Jammu and Kashmir"
+"02" = "Himachal Pradesh"
+"03" = "Punjab"
+"04" = "Chandigarh"
+"05" = "Uttarakhand"
+"06" = "Haryana"
+"07" = "Delhi"
+"08" = "Rajasthan"
+"09" = "Uttar Pradesh"
+"10" = "Bihar"
+"11" = "Sikkim"
+"12" = "Arunachal Pradesh"
+"13" = "Nagaland"
+"14" = "Manipur"
+"15" = "Mizoram"
+"16" = "Tripura"
+"17" = "Meghalaya"
+"18" = "Assam"
+"19" = "West Bengal"
+"20" = "Jharkhand"
+"21" = "Odisha"
+"22" = "Chhattisgarh"
+"23" = "Madhya Pradesh"
+"24" = "Gujarat"
+"26" = "Dadra and Nagar Haveli and Daman and Diu"
+"27" = "Maharashtra"
+"29" = "Karnataka"
+"30" = "Goa"
+"31" = "Lakshadweep"
+"32" = "Kerala"
+"33" = "Tamil Nadu"
+"34" = "Puducherry"
+"35" = "Andaman and Nicobar Islands"
+"36" = "Telangana"
+"37" = "Andhra Pradesh"
+"38" = "Ladakh"
+"97" = "Other Territory"
+
+# Pressure tactics. Matched case-insensitively anywhere in the bill's text.
+[urgency]
+phrases = [
+  "final notice", "last reminder", "pay immediately", "pay within 24 hours", "within 2 hours",
+  "today only", "disconnection", "will be disconnected", "legal action", "account will be blocked",
+  "account will be suspended", "penalty will be charged", "avoid penalty", "urgent payment",
+  "तुरंत भुगतान", "अंतिम सूचना", "कनेक्शन काट", "कानूनी कार्रवाई",
+]

@@ -3,9 +3,10 @@
 from urllib.parse import urlsplit
 
 import httpx2
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
+from app.agents.bill import MAX_BYTES, UnsupportedFile, check_bill_file, claude_client
 from app.checks.domain import DomainChecker, domain_checker
 from app.guardian.rules import check_link
 from app.sandbox_client import sandbox_client
@@ -62,3 +63,15 @@ async def detonate(
         raise HTTPException(502, "sandbox run failed")
     finally:
         first_host.cancel()  # no-op if it already finished
+
+
+@app.post("/check-bill")
+async def check_bill_upload(file: UploadFile, client=Depends(claude_client)):
+    """Upload a bill (PDF, PNG or JPEG) before paying it."""
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "File is larger than 10 MB")
+    try:
+        return await check_bill_file(data, file.content_type, client)
+    except UnsupportedFile as exc:
+        raise HTTPException(422, str(exc))

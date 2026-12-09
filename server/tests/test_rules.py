@@ -175,9 +175,9 @@ def test_demo_clean_invoice_is_safe():
     assert verdict.reasons == []
 
 
-def test_demo_qr_mismatch_invoice_is_danger():
+def test_demo_qr_mismatch_invoice_is_block():
     verdict = check_bill(invoice(qr_links=[qr(WRONG_ID, WRONG_NAME)]))
-    assert verdict.level == DANGER
+    assert verdict.level == BLOCK
     assert codes(verdict) == {"bill.qr_pays_someone_else"}
     assert WRONG_NAME in verdict.reasons[0].detail
 
@@ -341,7 +341,7 @@ def test_ai_can_raise_a_clean_invoice():
 def test_ai_cannot_lower_a_qr_mismatch():
     rules = check_bill(invoice(qr_links=[qr(WRONG_ID, WRONG_NAME)]))
     final = combine_with_ai(rules, SAFE)
-    assert final.level == DANGER
+    assert final.level == BLOCK
     assert final.rule_override is True
 
 

@@ -1,0 +1,27 @@
+{
+  "vendor_name": "Sunrise Traders",
+  "vendor_gstin": "27AAPFS4821K1ZP",
+  "vendor_state": "Maharashtra",
+  "buyer_name": "Meera Joshi",
+  "invoice_number": "INV-2026-0142",
+  "invoice_date": "02-12-2026",
+  "place_of_supply_state_code": "27",
+  "line_items": [
+    {"description": "Stainless steel storage rack", "hsn": "9403", "quantity": "2", "rate": "3,450.00", "amount": "6,900.00"},
+    {"description": "LED tube light 20W (box of 10)", "hsn": "9405", "quantity": "3", "rate": "1,180.00", "amount": "3,540.00"},
+    {"description": "Extension board, 6 socket", "hsn": "8536", "quantity": "5", "rate": "420.00", "amount": "2,100.00"}
+  ],
+  "subtotal": "12,540.00",
+  "taxes": [
+    {"name": "CGST", "rate_percent": "9", "amount": "1,128.60"},
+    {"name": "SGST", "rate_percent": "9", "amount": "1,128.60"}
+  ],
+  "grand_total": "14,797.20",
+  "amount_in_words": "Rupees Fourteen Thousand Seven Hundred Ninety Seven and Twenty Paise Only",
+  "payee_name": "Sunrise Traders",
+  "payee_upi_id": "sunrisetraders@sunbank",
+  "ifsc": null,
+  "notes": "Goods once sold will not be taken back. Subject to Sunrise City jurisdiction.",
+  "risk_level": "SAFE",
+  "concerns": []
+}

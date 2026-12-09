@@ -8,3 +8,6 @@ cryptography==51.0.1
 pymupdf==1.28.2
 pytesseract==0.3.13
 pillow==13.0.0
+anthropic==2.18.0
+pyzbar==0.1.9
+python-multipart==0.0.34
