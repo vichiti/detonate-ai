@@ -1,0 +1,19 @@
+# Brands that scammers might imitate, and URL shorteners.
+# Tests and demos use only our made-up brands (CLAUDE.md rule 6).
+# A real deployment would add real brands and their official domains here.
+
+[[brands]]
+name = "QuickShip Courier"
+keywords = ["quickship"]
+official_domains = ["quickship.example"]
+
+[[brands]]
+name = "Sunrise Traders"
+keywords = ["sunrisetraders"]
+official_domains = ["sunrisetraders.example"]
+
+[shorteners]
+domains = [
+  "bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "rb.gy",
+  "shorturl.at", "tiny.cc", "ow.ly", "buff.ly", "rebrand.ly", "t.ly",
+]

@@ -3,13 +3,16 @@ scam detection
 
 ## Layout
 - `server/` — FastAPI backend
+  - `app/guardian/rules.py` — plain-Python red/amber/green rules, final say on every verdict
+  - `app/checks/domain.py` — domain age (RDAP), TLS certificate, Safe Browsing, VirusTotal, look-alikes, punycode, shorteners
 - `sandbox/` — locked-down Chromium that opens suspicious links (see [sandbox/README.md](sandbox/README.md))
 - `frontend/` — Vue 3 + Vite + Tailwind
 - `demo-samples/` — fake test pages with made-up brands only
 
 ## Run locally
 
-Copy the env template and fill in your keys:
+Copy the env template and fill in your keys. `SAFE_BROWSING_KEY` and `VIRUSTOTAL_KEY` are optional;
+without them those two checks are skipped. VirusTotal is only asked about links, never sent them.
 
 ```bash
 cp .env.example .env

@@ -85,7 +85,53 @@ def check_link(report):
     if report.get("timed_out") or report.get("error") or not hops:
         found.add("link.not_checked_fully", AMBER, "We could not check the whole page, so it can't be marked safe.")
 
+    add_domain_reasons(found, report.get("domain_checks") or {})
     return found.verdict()
+
+
+NEW_DOMAIN_DAYS = 30
+NEW_CERT_DAYS = 7
+
+
+def is_ok(check):
+    return isinstance(check, dict) and check.get("status") == "ok"
+
+
+def add_domain_reasons(found, checks):
+    """Rules for server/app/checks/domain.py results. Skipped or failed checks add nothing."""
+    sb = checks.get("safe_browsing")
+    if is_ok(sb) and sb["matches"]:
+        kinds = sorted({m["threat_type"] for m in sb["matches"]})
+        found.add("domain.on_blocklist", RED, f"Google Safe Browsing lists this link ({', '.join(kinds)}).")
+
+    vt = checks.get("virustotal")
+    if is_ok(vt):
+        known = [u for u in vt["urls"] if u.get("known")]
+        worst = max((u["malicious"] for u in known), default=0)
+        if worst >= 2:
+            found.add("domain.on_blocklist", RED, f"{worst} VirusTotal engines flag this link as malicious.")
+        elif worst == 1 or any(u["suspicious"] for u in known):
+            found.add("domain.flagged_once", AMBER, "VirusTotal has a warning about this link.")
+
+    for host in checks.get("hosts") or []:
+        name = host.get("host", "?")
+        look_alike = host.get("look_alike")
+        if is_ok(look_alike) and look_alike["matches"]:
+            match = look_alike["matches"][0]
+            found.add("domain.look_alike", RED,
+                      f"{name} imitates {match['brand']} (the real site is {match['official_domain']}).")
+        age = host.get("age")
+        if is_ok(age) and age["age_days"] < NEW_DOMAIN_DAYS:
+            found.add("domain.very_new", AMBER, f"{name} was registered only {age['age_days']} days ago.")
+        tls = host.get("tls")
+        if is_ok(tls) and (tls["cert_age_days"] < NEW_CERT_DAYS or not tls["valid"]):
+            problem = "is not valid" if not tls["valid"] else f"was issued {tls['cert_age_days']} days ago"
+            found.add("domain.new_certificate", AMBER, f"The security certificate of {name} {problem}.")
+        if is_ok(host.get("punycode")) and host["punycode"]["is_punycode"]:
+            found.add("domain.punycode", AMBER,
+                      f"{name} uses special characters to look like {host['punycode']['unicode']}.")
+        if is_ok(host.get("shortener")) and host["shortener"]["is_shortener"]:
+            found.add("domain.shortener", AMBER, f"{name} is a link shortener that hides the real address.")
 
 
 # ---------------------------------------------------------------- hidden tricks (prescan)

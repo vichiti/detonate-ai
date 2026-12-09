@@ -307,3 +307,88 @@ def test_verdict_to_dict(quickship):
     assert data["ai_level"] == "green"
     assert data["ai_tried_to_lower"] is True
     assert {"code", "level", "detail", "source"} <= set(data["reasons"][0])
+
+
+# ---------------------------------------------------------------- domain checks
+
+
+def host_result(host="quickshlp.top", age=None, tls=None, look_alike=(), punycode=False, shortener=False):
+    return {
+        "host": host,
+        "age": age or {"status": "ok", "created": "2001-01-01", "age_days": 9000},
+        "tls": tls or {"status": "ok", "cert_age_days": 200, "valid": True},
+        "look_alike": {"status": "ok", "matches": list(look_alike)},
+        "punycode": {"status": "ok", "is_punycode": punycode, "unicode": host},
+        "shortener": {"status": "ok", "is_shortener": shortener},
+    }
+
+
+def with_domains(hosts=None, safe_browsing=None, virustotal=None):
+    return clean_report(domain_checks={
+        "hosts": hosts or [host_result()],
+        "safe_browsing": safe_browsing or {"status": "skipped", "reason": "no_api_key"},
+        "virustotal": virustotal or {"status": "skipped", "reason": "no_api_key"},
+    })
+
+
+def vt(malicious, suspicious=0, known=True):
+    return {"status": "ok", "urls": [{"url": "https://x.top/", "known": known,
+                                      "malicious": malicious, "suspicious": suspicious, "harmless": 50}]}
+
+
+def test_healthy_domain_adds_nothing():
+    assert check_link(with_domains()).level == GREEN
+
+
+def test_safe_browsing_match_is_red():
+    sb = {"status": "ok", "matches": [{"url": "https://x.top/", "threat_type": "SOCIAL_ENGINEERING"}]}
+    assert codes(check_link(with_domains(safe_browsing=sb))) == {"domain.on_blocklist"}
+
+
+@pytest.mark.parametrize("result, expected", [
+    (vt(malicious=3), ({"domain.on_blocklist"}, RED)),
+    (vt(malicious=1), ({"domain.flagged_once"}, AMBER)),
+    (vt(malicious=0, suspicious=2), ({"domain.flagged_once"}, AMBER)),
+    (vt(malicious=0), (set(), GREEN)),
+    ({"status": "ok", "urls": [{"url": "https://x.top/", "known": False}]}, (set(), GREEN)),
+])
+def test_virustotal_levels(result, expected):
+    verdict = check_link(with_domains(virustotal=result))
+    assert (codes(verdict), verdict.level) == expected
+
+
+def test_look_alike_is_red():
+    match = {"brand": "QuickShip Courier", "official_domain": "quickship.example", "score": 89}
+    verdict = check_link(with_domains([host_result(look_alike=[match])]))
+    assert verdict.level == RED
+    assert "QuickShip Courier" in verdict.reasons[0].detail
+
+
+def test_new_domain_is_amber():
+    young = {"status": "ok", "created": "2026-11-27", "age_days": 12}
+    assert codes(check_link(with_domains([host_result(age=young)]))) == {"domain.very_new"}
+
+
+@pytest.mark.parametrize("tls", [
+    {"status": "ok", "cert_age_days": 2, "valid": True},
+    {"status": "ok", "cert_age_days": 300, "valid": False},
+])
+def test_new_or_invalid_certificate_is_amber(tls):
+    assert codes(check_link(with_domains([host_result(tls=tls)]))) == {"domain.new_certificate"}
+
+
+def test_punycode_and_shortener_are_amber():
+    verdict = check_link(with_domains([host_result(punycode=True), host_result("bit.ly", shortener=True)]))
+    assert codes(verdict) == {"domain.punycode", "domain.shortener"}
+
+
+def test_skipped_and_failed_domain_checks_add_nothing():
+    host = host_result(age={"status": "error", "reason": "timeout"}, tls={"status": "skipped", "reason": "not_https"})
+    verdict = check_link(with_domains([host], virustotal={"status": "error", "reason": "rate_limited"}))
+    assert verdict.level == GREEN
+
+
+def test_demo_sample_1_with_domain_checks_stays_red(quickship):
+    quickship["domain_checks"] = {"hosts": [], "safe_browsing": {"status": "skipped", "reason": "no_api_key"},
+                                  "virustotal": {"status": "skipped", "reason": "no_api_key"}}
+    assert check_link(quickship).level == RED
