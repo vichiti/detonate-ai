@@ -5,12 +5,16 @@ services:
       - "8001:8000"
     environment:
       REDIS_URL: redis://redis:6379/0
+      SANDBOX_URL: http://sandbox:9000
     env_file:
       - path: .env
         required: false
     depends_on:
       redis:
         condition: service_healthy
+      sandbox:
+        condition: service_started
+    networks: [backend, sandbox_net]
 
   redis:
     image: redis:7-alpine
@@ -19,3 +23,57 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    networks: [backend]  # not reachable from the sandbox
+
+  # Opens suspicious links in Chromium. Locked down per CLAUDE.md rule 7.
+  sandbox:
+    build:
+      context: ./sandbox
+      target: runtime
+    environment:
+      # Only private address the browser may reach: our own demo site.
+      SANDBOX_ALLOW_PRIVATE: demo-site:8090
+    networks: [sandbox_net]  # no ports published to the host
+    <<: &sandbox-hardening
+      init: true  # tiny init as PID 1 so "docker compose down" stops it at once
+      user: pwuser
+      read_only: true
+      tmpfs: [/tmp, /home/pwuser]
+      shm_size: 512m
+      cap_drop: [ALL]
+      cap_add: [SYS_CHROOT]  # lets Chromium's own sandbox chroot; pwuser still has no effective caps
+      security_opt:
+        - no-new-privileges:true
+        - seccomp=./sandbox/seccomp_profile.json  # Docker default + user namespaces for Chromium
+      mem_limit: 1g
+      pids_limit: 256
+
+  # Fake QuickShip Courier site from demo-samples/ (fictional brand).
+  demo-site:
+    image: python:3.14-slim
+    init: true
+    command: ["python", "/site/server.py"]
+    environment:
+      DEMO_HOST: 0.0.0.0
+    volumes:
+      - ./demo-samples/phishing_site:/site:ro
+    read_only: true
+    networks: [sandbox_net]
+
+  # Browser tests in the real hardened container:
+  #   docker compose --profile test run --rm sandbox-tests
+  sandbox-tests:
+    profiles: [test]
+    build:
+      context: ./sandbox
+      target: test
+    environment:
+      DEMO_SITE_DIR: /demo-samples/phishing_site
+    volumes:
+      - ./demo-samples/phishing_site:/demo-samples/phishing_site:ro
+    network_mode: none  # tests only use servers inside the container
+    <<: *sandbox-hardening
+
+networks:
+  backend:
+  sandbox_net:

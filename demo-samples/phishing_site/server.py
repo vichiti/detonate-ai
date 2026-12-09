@@ -11,11 +11,14 @@ and the form it serves stores and logs nothing.
 Run:  python phishing_site/server.py   (then open http://127.0.0.1:8090/s/qs4821)
 """
 
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-HOST = "127.0.0.1"
+# Local only by default. docker-compose sets DEMO_HOST=0.0.0.0 so the sandbox
+# container can reach it on the private Docker network.
+HOST = os.environ.get("DEMO_HOST", "127.0.0.1")
 PORT = 8090
 PAGES = Path(__file__).parent / "pages"
 

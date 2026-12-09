@@ -3,7 +3,7 @@ scam detection
 
 ## Layout
 - `server/` — FastAPI backend
-- `sandbox/` — isolated browser for opening links (not built yet)
+- `sandbox/` — locked-down Chromium that opens suspicious links (see [sandbox/README.md](sandbox/README.md))
 - `frontend/` — Vue 3 + Vite + Tailwind
 - `demo-samples/` — fake test pages with made-up brands only
 
@@ -15,10 +15,22 @@ Copy the env template and fill in your keys:
 cp .env.example .env
 ```
 
-Server + Redis in Docker (API on http://localhost:8001):
+Server, Redis, sandbox and the demo site in Docker (API on http://localhost:8001):
 
 ```bash
 docker compose up --build
+```
+
+Check a link in the sandbox (demo sample 1):
+
+```bash
+curl -s -X POST localhost:8001/detonate -H 'content-type: application/json' -d '{"url":"http://demo-site:8090/s/qs4821"}'
+```
+
+Sandbox browser tests (run inside the hardened container):
+
+```bash
+docker compose --profile test run --rm --build sandbox-tests
 ```
 
 Server tests:
