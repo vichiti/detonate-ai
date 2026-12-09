@@ -1,0 +1,13 @@
+{
+  "findings": [
+    {"clause_id": "c_009", "category": "deposit_forfeiture", "severity": "high",
+     "explanation_en": "If you leave before 11 months for any reason, you lose the full Rs 90,000 deposit.",
+     "explanation_hi": "अगर आप किसी भी कारण से 11 महीने से पहले घर छोड़ते हैं, तो पूरी Rs 90,000 डिपॉज़िट चली जाएगी।"},
+    {"clause_id": "c_010", "category": "auto_renewal", "severity": "medium",
+     "explanation_en": "It renews by itself with 10% higher rent unless you give 90 days' written notice.",
+     "explanation_hi": "90 दिन पहले लिखित नोटिस न देने पर यह 10% ज़्यादा किराए के साथ अपने आप आगे बढ़ जाएगा।"},
+    {"clause_id": "c_011", "category": "unilateral_charges", "severity": "high",
+     "explanation_en": "The owner can set maintenance and other charges at any amount, with no limit.",
+     "explanation_hi": "मालिक मेंटेनेंस और दूसरे शुल्क अपनी मर्ज़ी से कितने भी तय कर सकता है।"}
+  ]
+}

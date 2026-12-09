@@ -271,15 +271,19 @@ CONTRACT_PATTERNS = {
 }
 
 
+def contract_rule_codes(text):
+    """Which unfair-term patterns appear in this text. Used on the whole contract and per clause."""
+    flat = " ".join(text.lower().split())
+    return [code for code, (pattern, _) in CONTRACT_PATTERNS.items() if pattern.search(flat)]
+
+
 def check_contract(text, prescan=()):
     """A deterministic floor; the Contract Agent can raise it and add detail."""
     found = Reasons()
-    flat = " ".join(text.lower().split())
     hits = 0
-    for code, (pattern, detail) in CONTRACT_PATTERNS.items():
-        if pattern.search(flat):
-            found.add(code, CAUTION, detail)
-            hits += 1
+    for code in contract_rule_codes(text):
+        found.add(code, CAUTION, CONTRACT_PATTERNS[code][1])
+        hits += 1
     if hits >= 3:
         found.add("contract.many_unfair_terms", DANGER, f"{hits} one-sided terms in one agreement.")
     add_prescan_reasons(found, prescan)

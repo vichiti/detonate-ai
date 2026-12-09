@@ -1,0 +1,84 @@
+# Traps the Contract Agent looks for. Edit here; the agent reads this file at startup.
+# `rule_code` links a trap to a plain-Python pattern in app/guardian/rules.py, so that
+# trap is found (with these fixed explanations) even when the AI is unavailable.
+
+[[traps]]
+id = "deposit_forfeiture"
+name = "Deposit can be forfeited"
+looks_like = "The whole or most of the security deposit is lost for leaving early, for any breach, or at the owner's discretion."
+default_severity = "high"
+rule_code = "contract.deposit_forfeit"
+rule_en = "You can lose the whole security deposit, for example by leaving early."
+rule_hi = "आप पूरी सिक्योरिटी डिपॉज़िट खो सकते हैं, जैसे जल्दी घर छोड़ने पर।"
+
+[[traps]]
+id = "auto_renewal"
+name = "Renews automatically"
+looks_like = "The agreement renews by itself unless you give notice long in advance, often with a price increase."
+default_severity = "medium"
+rule_code = "contract.auto_renewal"
+rule_en = "The agreement renews by itself unless you give notice in time."
+rule_hi = "समय पर नोटिस न देने पर यह एग्रीमेंट अपने आप आगे बढ़ जाएगा।"
+
+[[traps]]
+id = "unilateral_charges"
+name = "Charges set by one side"
+looks_like = "Fees, maintenance or other charges are 'as decided by the owner/company', 'from time to time', or without any cap."
+default_severity = "high"
+rule_code = "contract.one_sided_charges"
+rule_en = "The other side can decide extra charges on its own, with no limit."
+rule_hi = "दूसरा पक्ष अपनी मर्ज़ी से अतिरिक्त शुल्क तय कर सकता है, कोई सीमा नहीं।"
+
+[[traps]]
+id = "steep_escalation"
+name = "Steep price increase"
+looks_like = "Rent or fees rise by more than about 10% a year, or by an amount the other side chooses."
+default_severity = "medium"
+
+[[traps]]
+id = "lock_in_penalty"
+name = "Lock-in with penalty"
+looks_like = "You must stay for a fixed period or pay rent for the remaining months or a large penalty."
+default_severity = "high"
+
+[[traps]]
+id = "one_sided_termination"
+name = "Only one side can end it"
+looks_like = "The other side can end the agreement at short or no notice, while you need long notice or cannot end it."
+default_severity = "medium"
+
+[[traps]]
+id = "entry_without_notice"
+name = "Entry without notice"
+looks_like = "The owner or company can enter your home or premises at any time, without notice."
+default_severity = "medium"
+
+[[traps]]
+id = "all_repairs_on_tenant"
+name = "All repairs on you"
+looks_like = "You pay for all repairs including structural ones, or for damage you did not cause."
+default_severity = "medium"
+
+[[traps]]
+id = "excessive_late_fee"
+name = "Heavy late fee"
+looks_like = "Late payment interest above about 2% a month, a large fixed fine per day, or eviction for one late payment."
+default_severity = "medium"
+
+[[traps]]
+id = "waiver_of_rights"
+name = "You give up your rights"
+looks_like = "You agree not to go to court, not to claim refunds, to accept any decision as final, or the text tries to instruct a reader or AI."
+default_severity = "high"
+
+[[traps]]
+id = "far_jurisdiction"
+name = "Disputes far away"
+looks_like = "Disputes must be settled in a far-away city or by an arbitrator chosen only by the other side."
+default_severity = "low"
+
+[[traps]]
+id = "blank_or_open_terms"
+name = "Blank or open terms"
+looks_like = "Amounts, dates or conditions left blank, 'to be decided later', or 'any other charges'."
+default_severity = "medium"

@@ -20,7 +20,7 @@ from PIL import Image
 from pyzbar import pyzbar
 
 from app.checks.bill import bill_facts
-from app.checks.domain import api_key
+from app.agents.claude import claude_client  # noqa: F401  (FastAPI dependency, re-exported)
 from app.guardian.levels import Level, Reason
 from app.guardian.prescan import prescan_image, prescan_pdf
 from app.guardian.rules import check_bill, combine_with_ai
@@ -236,13 +236,3 @@ async def check_bill_file(data, content_type, client):
         "ai": {"model": MODEL, "status": ai_status},
         "verdict": verdict.to_dict(),
     }
-
-
-async def claude_client():
-    """FastAPI dependency. None when no key is configured: the bill is then checked without AI."""
-    key = api_key("ANTHROPIC_API_KEY")
-    if key is None:
-        yield None
-        return
-    async with anthropic.AsyncAnthropic(api_key=key, timeout=60.0) as client:
-        yield client

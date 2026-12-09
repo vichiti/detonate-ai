@@ -4,6 +4,8 @@ scam detection
 ## Layout
 - `server/` — FastAPI backend
   - `app/agents/bill.py` — Bill Agent: Claude reads the bill, Python checks it (`POST /check-bill`)
+  - `app/agents/contract.py` — Contract Agent: trap clauses with page boxes, English + Hindi (`POST /scan-contract`)
+  - `app/skills/contract-traps/` — the trap list and judging guide the Contract Agent uses
   - `app/checks/bill.py` — invoice maths, amount in words, GST slabs, GSTIN, IFSC, payee, urgency
   - `app/guardian/prescan.py` — finds hidden tricks in PDFs and images before any AI reads them
   - `app/guardian/rules.py` — plain-Python rules (SAFE < CAUTION < DANGER < BLOCK), final say on every verdict

@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from app.agents.bill import MAX_BYTES, UnsupportedFile, check_bill_file, claude_client
+from app.agents.contract import UnsupportedContract, scan_contract
 from app.checks.domain import DomainChecker, domain_checker
 from app.guardian.rules import check_link
 from app.sandbox_client import sandbox_client
@@ -74,4 +75,18 @@ async def check_bill_upload(file: UploadFile, client=Depends(claude_client)):
     try:
         return await check_bill_file(data, file.content_type, client)
     except UnsupportedFile as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.post("/scan-contract")
+async def scan_contract_upload(file: UploadFile, client=Depends(claude_client)):
+    """Upload an agreement (PDF) before signing it. Returns trap clauses with their page boxes."""
+    if file.content_type != "application/pdf":
+        raise HTTPException(422, "Upload the agreement as a PDF")
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "File is larger than 10 MB")
+    try:
+        return await scan_contract(data, client)
+    except UnsupportedContract as exc:
         raise HTTPException(422, str(exc))
