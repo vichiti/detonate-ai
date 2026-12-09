@@ -1,5 +1,8 @@
 """POST /detonate with a fake sandbox (no browser, no Docker)."""
 
+import json
+from pathlib import Path
+
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -33,13 +36,24 @@ def client():
     app.dependency_overrides.clear()
 
 
-def test_returns_sandbox_report(client):
+def test_returns_sandbox_report_with_verdict(client):
     seen = use_fake_sandbox(lambda request: httpx2.Response(200, json=REPORT))
     response = client.post("/detonate", json={"url": "https://quickship.example/s/qs4821"})
     assert response.status_code == 200
-    assert response.json() == REPORT
+    body = response.json()
+    verdict = body.pop("verdict")
+    assert body == REPORT
+    assert verdict["level"] == "amber"  # no hops = not checked fully, never green
     assert seen[0].url.path == "/detonate"
     assert seen[0].read() == b'{"url":"https://quickship.example/s/qs4821"}'
+
+
+def test_demo_sample_1_verdict_is_red(client):
+    report = json.loads((Path(__file__).parent / "fixtures" / "quickship_report.json").read_text())
+    use_fake_sandbox(lambda request: httpx2.Response(200, json=report))
+    verdict = client.post("/detonate", json={"url": "http://demo-site:8090/s/qs4821"}).json()["verdict"]
+    assert verdict["level"] == "red"
+    assert "link.card_and_otp_together" in {r["code"] for r in verdict["reasons"]}
 
 
 @pytest.mark.parametrize("body", [

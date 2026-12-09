@@ -1,0 +1,51 @@
+{
+  "input_url": "http://demo-site:8090/s/qs4821",
+  "final_url": "http://demo-site:8090/verify?id=QS4821",
+  "timed_out": false,
+  "error": null,
+  "hops": [
+    {
+      "index": 0,
+      "url": "http://demo-site:8090/s/qs4821",
+      "status": 302,
+      "arrived_by": "initial",
+      "screenshot": null,
+      "forms": [],
+      "location": "/track?id=QS4821"
+    },
+    {
+      "index": 1,
+      "url": "http://demo-site:8090/track?id=QS4821",
+      "status": 200,
+      "arrived_by": "http",
+      "screenshot": "<stripped>",
+      "forms": []
+    },
+    {
+      "index": 2,
+      "url": "http://demo-site:8090/verify?id=QS4821",
+      "status": 200,
+      "arrived_by": "js",
+      "screenshot": "<stripped>",
+      "forms": [
+        {
+          "action": "http://demo-site:8090/verify",
+          "method": "post",
+          "cross_origin": false,
+          "fields": [
+            {
+              "name": "card",
+              "kind": "card"
+            },
+            {
+              "name": "otp",
+              "kind": "otp"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_requests": [],
+  "downloads_blocked": []
+}
