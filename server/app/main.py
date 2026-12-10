@@ -15,11 +15,24 @@ from app.agents.bill import MAX_BYTES, UnsupportedFile, check_bill_file, claude_
 from app.agents.contract import UnsupportedContract, scan_contract
 from app.checks.domain import DomainChecker, domain_checker
 from app.jobs import jobs
+from app.mcp_server import McpEndpoint, http_app, mcp
 from app.orchestrator import FILE_TYPES, run_check
 from app.agents.link import SandboxProblem, check_link_url
 from app.sandbox_client import sandbox_client
 
-app = FastAPI(title="Detonate AI")
+@asynccontextmanager
+async def lifespan(app):
+    """The MCP server at /mcp needs its session manager running for the life of the API.
+
+    A session manager runs only once, so each start (tests start the app many times) gets a fresh one.
+    """
+    mcp_endpoint.app = http_app()
+    async with mcp.session_manager.run():
+        yield
+
+
+mcp_endpoint = McpEndpoint()
+app = FastAPI(title="Detonate AI", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -167,3 +180,9 @@ async def check_events(job_id: str):
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ---------------------------------------------------------------- MCP: the same checks for Claude
+
+# Mounted last, so every route above wins. Serves POST/GET /mcp for local clients only.
+app.mount("/", mcp_endpoint)

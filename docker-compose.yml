@@ -2,7 +2,7 @@ services:
   server:
     build: ./server
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"  # this Mac only (the phone reaches the API through Vite)
     environment:
       REDIS_URL: redis://redis:6379/0
       SANDBOX_URL: http://sandbox:9000

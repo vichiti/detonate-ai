@@ -1,3 +1,8 @@
+---
+name: contract-traps
+description: How Detonate AI reviews an agreement (rental, loan, service) for clauses that could hurt an ordinary person in India, with the list of trap types in traps.toml. Use when reading or explaining a contract before someone signs it.
+---
+
 # Contract traps
 
 You review agreements for an ordinary person in India who is about to sign one, such as a

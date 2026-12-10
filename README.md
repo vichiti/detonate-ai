@@ -71,3 +71,42 @@ Frontend tests:
 ```bash
 cd frontend && npm test
 ```
+
+## Use it from Claude (MCP)
+
+The API also serves an MCP server at `http://localhost:8001/mcp` (MCP Python SDK 2.3, spec 2026-07-28).
+It is local only: port 8001 listens on this Mac, and `/mcp` accepts only `localhost` / `127.0.0.1`.
+
+| Tool | Does |
+|---|---|
+| `detonate_url` | Opens a link in the sandbox and returns the verdict (an MCP Task for clients that support Tasks) |
+| `check_bill` / `scan_contract` | A bill or agreement as base64 → verdict |
+| `guardian_verdict` | The fixed rules alone on a message, instant, no AI |
+| `rescue_steps` | Asks "already shared an OTP, sent money or installed an app?" (elicitation) → the 7 rescue steps |
+
+Skills over MCP: every folder in `server/app/skills/` (`detonate-ai`, `contract-traps`) is listed by
+`skills/list` and readable as `skill://<name>/<file>` resources.
+
+Code: `server/app/mcp_server.py` (tools), `mcp_tasks.py` (Tasks), `mcp_skills.py` (Skills), tests in `server/tests/test_mcp.py`.
+
+**Claude Code** (with `docker compose up -d` running):
+
+```bash
+claude mcp add --transport http detonate-ai http://localhost:8001/mcp
+```
+
+Then in a new Claude Code session: *"Check this link: http://quickshlp-courier.test:8090/s/qs4821"*.
+
+**Claude Desktop** (chat): add to `claude_desktop_config.json` (runs the server inside the container over stdio):
+
+```json
+{
+  "mcpServers": {
+    "detonate-ai": {
+      "command": "docker",
+      "args": ["compose", "-f", "/full/path/to/detonate-ai/docker-compose.yml",
+               "exec", "-T", "server", "python", "-m", "app.mcp_server"]
+    }
+  }
+}
+```
