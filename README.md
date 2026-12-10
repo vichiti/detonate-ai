@@ -14,7 +14,9 @@ scam detection
   - `app/guardian/rules.py` — plain-Python rules (SAFE < CAUTION < DANGER < BLOCK), final say on every verdict
   - `app/checks/domain.py` — domain age (RDAP), TLS certificate, Safe Browsing, VirusTotal, look-alikes, punycode, shorteners
 - `sandbox/` — locked-down Chromium that opens suspicious links (see [sandbox/README.md](sandbox/README.md))
-- `frontend/` — Vue 3 + Vite + Tailwind
+- `frontend/` — Vue 3 + Vite + Tailwind + Pinia + vue-i18n (English / Hindi)
+  - three screens: drop zone → live helpers (Server-Sent Events) → red / amber / green result
+  - `src/stores/check.js` — follows one check; `src/i18n/` — all text, plus a title per rule code
 - `demo-samples/` — fake test pages with made-up brands only
 
 ## Run locally
@@ -51,8 +53,18 @@ Server tests (need Tesseract and zbar: `brew install tesseract zbar` on macOS; n
 cd server && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest
 ```
 
-Frontend dev server:
+Frontend (needs the Docker stack above; it reaches the API through `/api`):
 
 ```bash
 cd frontend && npm install && npm run dev
+```
+
+Open it on your phone (same Wi-Fi): run `npm run dev:phone` instead and open the **Network** address
+Vite prints, e.g. `http://192.168.1.20:5173`. If macOS asks whether `node` may accept incoming
+connections, allow it.
+
+Frontend tests:
+
+```bash
+cd frontend && npm test
 ```
