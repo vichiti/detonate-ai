@@ -2,6 +2,7 @@
 // Screen 1: paste a message or link, or choose a photo / PDF.
 import { computed, ref } from 'vue'
 import { FILE_TYPES, MAX_BYTES, MAX_TEXT } from '../api.js'
+import { SAMPLES, loadSample } from '../samples.js'
 
 const emit = defineEmits(['check'])
 
@@ -53,6 +54,20 @@ function onPaste(event) {
 function removeFile() {
   file.value = null
   if (picker.value) picker.value.value = ''
+}
+
+async function trySample(sample) {
+  problem.value = null
+  try {
+    const loaded = await loadSample(sample)
+    if (loaded.file) chooseFile(loaded.file)
+    else {
+      removeFile()
+      text.value = loaded.text
+    }
+  } catch {
+    problem.value = 'drop.sampleFailed'
+  }
 }
 
 function submit() {
@@ -119,5 +134,21 @@ function submit() {
       {{ $t('drop.check') }}
     </button>
     <p class="text-center text-base text-slate-500">🔒 {{ $t('drop.privacy') }}</p>
+
+    <section class="flex flex-col gap-3 rounded-2xl bg-slate-100 p-4" data-test="samples">
+      <p class="text-lg font-semibold text-slate-700">🧪 {{ $t('drop.samples') }}</p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-for="sample in SAMPLES"
+          :key="sample.id"
+          type="button"
+          :data-test="`sample-${sample.id}`"
+          class="min-h-12 rounded-xl border-2 border-slate-300 bg-white px-4 text-base font-semibold text-slate-800 active:bg-slate-200"
+          @click="trySample(sample)"
+        >
+          {{ $t(`drop.sample.${sample.id}`) }}
+        </button>
+      </div>
+    </section>
   </form>
 </template>

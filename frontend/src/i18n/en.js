@@ -13,6 +13,15 @@ export default {
     tooLong: 'That text is too long. Paste up to 5,000 characters.',
     tooBig: 'That file is larger than 10 MB.',
     wrongType: 'Please choose a photo (PNG or JPEG) or a PDF.',
+    samples: 'Try a demo sample (made-up brands)',
+    sampleFailed: "Couldn't load that sample. Please try again.",
+    sample: {
+      sms: '💬 Scam text',
+      clean: '🧾 Clean bill',
+      qr: '🧾 Bill with a wrong QR',
+      hidden: '🧾 Bill with hidden text',
+      rental: '📄 Rental agreement',
+    },
   },
 
   live: {
