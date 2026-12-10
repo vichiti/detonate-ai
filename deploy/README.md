@@ -1,6 +1,6 @@
 # Deploying Detonate AI
 
-- **Frontend** (Vue, static files) → Cloudflare Pages.
+- **Frontend** (Vue, static files) → Cloudflare Pages, or Vercel (see step 5).
 - **Backend** (API, sandbox, Redis, demo site) → one Oracle Cloud Ampere A1 VM (arm64, Always Free), with Docker Compose and Caddy for HTTPS.
 
 ```
@@ -78,6 +78,25 @@ curl https://$API_HOST/health          # {"status":"ok"}
 The Pages address must match `ALLOWED_ORIGINS` on the VM. If you change it, update `.env` and run the `up -d` command again.
 
 `frontend/public/_headers` sets the security headers. The demo recordings in `frontend/public/demo/` are served with the app.
+
+### Or: deploy the frontend on Vercel
+
+Use this instead of Cloudflare Pages, not as well. **Add New → Project**, then import this repository:
+
+| Setting | Value |
+|---|---|
+| Root Directory | `frontend` |
+| Framework Preset | Vite (detected) |
+| Build / Output | taken from `frontend/vercel.json` (`npm run build` → `dist`) |
+| Environment variable | `VITE_API_BASE` = `https://<API_HOST>` |
+| Node.js Version | 22.x (**Settings → Build and Deployment**) |
+
+- `frontend/vercel.json` sets the same security headers as `_headers`, which Vercel ignores.
+- Set `ALLOWED_ORIGINS=https://<project>.vercel.app` in `.env` on the VM, then run the `up -d` command again. If you add a custom domain, put that address there instead, or list both, separated by a comma.
+- Preview deployments get their own addresses, which aren't in `ALLOWED_ORIGINS`. Live checks fail on them, but offline replays still work. Test live checks on the production address.
+- `VITE_API_BASE` is built into the app. If you change it, redeploy.
+
+**Frontend only, no backend:** open `https://<project>.vercel.app/?demo=1`. All 5 samples replay from the recordings, with the "Offline demo" banner.
 
 ## 6. Warm up and rehearse
 
