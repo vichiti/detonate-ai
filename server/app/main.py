@@ -7,12 +7,14 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import httpx2
-from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.agents.bill import MAX_BYTES, UnsupportedFile, check_bill_file, claude_client
 from app.agents.contract import UnsupportedContract, scan_contract
+from app import demo_cache, guard
 from app.checks.domain import DomainChecker, domain_checker
 from app.jobs import jobs
 from app.mcp_server import McpEndpoint, http_app, mcp
@@ -33,6 +35,12 @@ async def lifespan(app):
 
 mcp_endpoint = McpEndpoint()
 app = FastAPI(title="Detonate AI", lifespan=lifespan)
+app.middleware("http")(guard.access_middleware)
+if guard.cors_origins():  # the frontend on Cloudflare Pages calls the API on another host
+    app.add_middleware(CORSMiddleware, allow_origins=guard.cors_origins(), allow_methods=["GET", "POST"],
+                       allow_headers=["Content-Type", "X-Access-Code"], max_age=600)
+STARTS_A_CHECK = [Depends(guard.flood_guard)]
+LIVE_CHECK = [Depends(guard.flood_guard), Depends(guard.count_live_check)]
 
 
 @app.get("/health")
@@ -53,7 +61,7 @@ class DetonateRequest(BaseModel):
         return url
 
 
-@app.post("/detonate")
+@app.post("/detonate", dependencies=LIVE_CHECK)
 async def detonate(
     body: DetonateRequest,
     client: httpx2.AsyncClient = Depends(sandbox_client),
@@ -69,7 +77,7 @@ async def detonate(
         raise HTTPException(problem.status, str(problem))
 
 
-@app.post("/check-bill")
+@app.post("/check-bill", dependencies=LIVE_CHECK)
 async def check_bill_upload(file: UploadFile, client=Depends(claude_client)):
     """Upload a bill (PDF, PNG or JPEG) before paying it."""
     data = await file.read(MAX_BYTES + 1)
@@ -81,7 +89,7 @@ async def check_bill_upload(file: UploadFile, client=Depends(claude_client)):
         raise HTTPException(422, str(exc))
 
 
-@app.post("/scan-contract")
+@app.post("/scan-contract", dependencies=LIVE_CHECK)
 async def scan_contract_upload(file: UploadFile, client=Depends(claude_client)):
     """Upload an agreement (PDF) before signing it. Returns trap clauses with their page boxes."""
     if file.content_type != "application/pdf":
@@ -115,19 +123,21 @@ async def job_tools():
                               claude=await open_dependency(claude_client))
 
 
-async def run_job(job, **inputs):
+async def run_job(job, sample=None, **inputs):
     try:
         async with job_tools() as tools:
             verdict = await run_check(tools, job.publish, **inputs)
         await job.finish("verdict", {"id": job.id, **verdict})
+        if sample:  # one of the demo samples: keep this run for next time (if it's a good one)
+            await demo_cache.remember(sample, job.events)
     except Exception:  # never leave a subscriber waiting forever
         await job.finish("error", {"id": job.id, "error": "the check failed, please try again"})
         raise
 
 
-@app.post("/check", status_code=202)
-async def check(text: str | None = Form(None, max_length=MAX_TEXT), file: UploadFile | None = None,
-                wait: bool = False):
+@app.post("/check", status_code=202, dependencies=STARTS_A_CHECK)
+async def check(request: Request, text: str | None = Form(None, max_length=MAX_TEXT),
+                file: UploadFile | None = None, wait: bool = False):
     """Paste a message or link (text), or upload a bill or agreement (file). One verdict for all of it.
 
     Returns at once with the job id and where to follow its progress (Server-Sent Events).
@@ -145,8 +155,13 @@ async def check(text: str | None = Form(None, max_length=MAX_TEXT), file: Upload
     else:
         inputs = {"text": text}
 
+    sample = demo_cache.sample_for(**inputs)
+    recording = await demo_cache.recorded(sample) if sample else None
+    if recording is None:
+        await guard.count_live_check(request)
     job = jobs.create()
-    job.task = asyncio.create_task(run_job(job, **inputs))
+    job.task = asyncio.create_task(demo_cache.replay(job, recording) if recording
+                                   else run_job(job, sample=sample, **inputs))
     if wait:
         await asyncio.wait([job.task])
         name, data = job.events[-1]

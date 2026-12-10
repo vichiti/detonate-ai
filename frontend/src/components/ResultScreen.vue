@@ -40,6 +40,9 @@ function title(reason) {
 
 <template>
   <section class="flex flex-col gap-6">
+    <p v-if="store.demo" data-test="demo-banner" class="rounded-2xl bg-violet-100 p-4 text-lg font-semibold text-violet-900">
+      🎬 {{ $t('demo.banner') }}
+    </p>
     <div class="flex flex-col items-center gap-4 pt-2">
       <div
         data-test="light"

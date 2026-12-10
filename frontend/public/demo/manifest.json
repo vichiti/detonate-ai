@@ -1,0 +1,32 @@
+[
+  {
+    "name": "sms_quickship",
+    "kind": "text",
+    "sha256": "4d4bd57ec91ab8387c3dd92c961cb11f1c94e7408ee8baa834782b4da312dcc1",
+    "size": 129
+  },
+  {
+    "name": "invoice_clean",
+    "kind": "file",
+    "sha256": "c3275ce81ee72c8480fe4068fbc65d184989c21bce87c7276cbd08a0406e5a37",
+    "size": 6140
+  },
+  {
+    "name": "invoice_qr_mismatch",
+    "kind": "file",
+    "sha256": "dda5ae5bd586b130f933f152e2200b3aa50f054a74499fa0567c24137086ce87",
+    "size": 6179
+  },
+  {
+    "name": "invoice_hidden_prompt",
+    "kind": "file",
+    "sha256": "9f4edc8d2f16007f28b8e7dc73348f37b45d2db5b92d5de17b599a035be2f545",
+    "size": 6225
+  },
+  {
+    "name": "rental_agreement_unfair",
+    "kind": "file",
+    "sha256": "955f322fb342c7e6b7fa27fb071e62dc8d936d9b73225cc37265d74cb156bf6c",
+    "size": 4203
+  }
+]

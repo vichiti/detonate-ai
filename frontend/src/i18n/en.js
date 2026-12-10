@@ -126,7 +126,11 @@ export default {
     network: 'Could not reach the checker. Is it running?',
     busy: 'The checker is busy. Please try again in a moment.',
     generic: 'Something went wrong. Please try again.',
+    accessCode: 'This checker needs an access code.',
+    tooMany: 'Too many checks right now. Please wait a minute and try again.',
   },
+  access: { label: 'Access code', submit: 'Continue' },
+  demo: { banner: 'Offline demo: showing a recorded check of this sample, not a live one.' },
 
   // One short title per reason code from server/app/guardian/rules.py
   reasons: {

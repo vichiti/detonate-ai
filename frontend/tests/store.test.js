@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCheckStore } from '../src/stores/check.js'
@@ -23,10 +25,26 @@ class FakeEventSource {
   }
 }
 
+// fetch: /demo/* is served from public/demo (the real recordings); /api answers come from apiAnswers.
+export let apiAnswers = []
+export function demoFile(url) {
+  const body = readFileSync(resolve(`public${url}`))
+  return new Response(body, { status: 200 })
+}
+async function route(url) {
+  if (url.startsWith('/demo/')) return demoFile(url)
+  const next = apiAnswers.shift()
+  if (next instanceof Error) throw next
+  return next ?? new Response(JSON.stringify({ id: 'job1', events: '/check/job1/events' }), { status: 202 })
+}
+const apiCalls = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api'))
+
 beforeEach(() => {
   setActivePinia(createPinia())
+  apiAnswers = []
+  localStorage.clear()
   vi.stubGlobal('EventSource', FakeEventSource)
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'job1', events: '/check/job1/events' }), { status: 202 })))
+  vi.stubGlobal('fetch', vi.fn(route))
 })
 
 describe('check store', () => {
@@ -62,13 +80,13 @@ describe('check store', () => {
   it('sends text and files as form data to /api/check', async () => {
     const store = useCheckStore()
     await store.check({ text: 'hello' })
-    let [url, options] = fetch.mock.calls[0]
+    let [url, options] = apiCalls()[0]
     expect(url).toBe('/api/check')
     expect(options.body.get('text')).toBe('hello')
 
     const file = new File(['%PDF'], 'bill.pdf', { type: 'application/pdf' })
     await store.check({ file })
-    ;[, options] = fetch.mock.calls[1]
+    ;[, options] = apiCalls()[1]
     expect(options.body.get('file').name).toBe('bill.pdf')
     expect(options.body.get('text')).toBeNull()
   })
@@ -105,26 +123,27 @@ describe('check store', () => {
     const store = useCheckStore()
     await store.check({ text: 'x' })
     FakeEventSource.last.send('error') // EventSource's own error: no data
-    expect(store.error).toBe('live.failed')
+    await vi.waitFor(() => expect(store.error).toBe('live.failed'))
     expect(FakeEventSource.last.closed).toBe(true)
 
     await store.check({ text: 'y' })
     FakeEventSource.last.send('error', { error: 'the check failed' })
-    expect(store.error).toBe('live.failed')
+    await vi.waitFor(() => expect(store.error).toBe('live.failed'))
+    expect(store.demo).toBe(false) // not a demo sample: no recording is shown
   })
 
   it.each([
     [503, 'errors.busy'],
     [500, 'errors.generic'],
   ])('HTTP %i becomes %s', async (status, key) => {
-    fetch.mockResolvedValueOnce(new Response('{}', { status }))
+    apiAnswers = [new Response('{}', { status })]
     const store = useCheckStore()
     await store.check({ text: 'x' })
     expect(store.error).toBe(key)
   })
 
   it('server unreachable', async () => {
-    fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    apiAnswers = [new TypeError('Failed to fetch')]
     const store = useCheckStore()
     await store.check({ text: 'x' })
     expect(store.error).toBe('errors.network')

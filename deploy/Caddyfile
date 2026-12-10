@@ -1,0 +1,12 @@
+# HTTPS in front of the Detonate AI API. Caddy gets the certificate by itself (Let's Encrypt).
+# API_HOST comes from .env. Without a domain, api.<VM public IP>.sslip.io works.
+{$API_HOST} {
+	reverse_proxy server:8000 {
+		flush_interval -1 # send live progress (Server-Sent Events) at once, unbuffered
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+}

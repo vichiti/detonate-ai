@@ -1,0 +1,61 @@
+# Production override for the Oracle Cloud Arm VM (Ampere A1). Use it on top of the main file:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+#
+# Adds Caddy (automatic HTTPS) in front of the API, needs an access code, turns on CORS for the
+# Cloudflare Pages frontend, and restarts everything after a crash or reboot. All images are arm64-ready.
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env, e.g. api.203.0.113.10.sslip.io}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [server]
+    networks:
+      edge:
+        ipv4_address: 172.30.0.2  # the server trusts X-Forwarded-For from this address only
+
+  server:
+    restart: unless-stopped
+    ports: !reset []  # reached only through Caddy
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "172.30.0.2"]
+    environment:
+      ACCESS_CODE: ${ACCESS_CODE:?set ACCESS_CODE in .env (share it only with the judges)}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS in .env, e.g. https://detonate-ai.pages.dev}
+      RATE_PER_MINUTE: ${RATE_PER_MINUTE:-10}  # live checks a minute per visitor
+      FLOOD_PER_MINUTE: ${FLOOD_PER_MINUTE:-60}  # any checks a minute per visitor (cached ones too)
+      DAILY_LIVE_CHECKS: ${DAILY_LIVE_CHECKS:-200}
+      BROWSER_AGENT: "0"
+    networks: [backend, sandbox_net, edge]
+
+  redis:
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb",
+              "--maxmemory-policy", "allkeys-lru"]  # only a cache and counters: nothing kept on disk
+
+  sandbox:
+    restart: unless-stopped
+
+  demo-site:
+    restart: unless-stopped
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25  # automatic addresses; 172.30.0.2 stays free for Caddy
+
+volumes:
+  caddy_data:
+  caddy_config:

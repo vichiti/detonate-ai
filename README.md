@@ -128,3 +128,11 @@ OTP 123456, PIN 0000, ...), never runs page JavaScript or uploads files, only go
 sites the link already led to, blocks downloads, and kills the session after 30 seconds. It may press a
 scam page's "Pay" button, but only with that fake data, so no money can move. Claude's pages are
 evidence for `rules.py`; its own words never set a level. Code: `server/app/agents/browse.py`.
+
+## Demo and deployment
+
+- **Run the full demo:** `python3 scripts/demo.py run --times 3`. It runs all 5 samples through the API and checks each verdict.
+- **Demo-sample cache:** the 5 samples in `server/app/demo_samples.toml` are cached in Redis after a good live run, so a repeat takes about 2 s. Nothing else anyone sends is ever stored.
+- **Offline demo mode:** if the API can't be reached, the frontend replays a recorded check of a demo sample (`frontend/public/demo/`, made by `scripts/demo.py record`). A banner says it's a recording. `?demo=1` forces it.
+- **Access code and rate limits:** set `ACCESS_CODE` to require the `X-Access-Code` header. There are limits per visitor and per day on live checks (`server/app/guard.py`).
+- **Deploy:** frontend to Cloudflare Pages, backend to an Oracle Cloud Arm VM with Caddy. See [deploy/README.md](deploy/README.md).

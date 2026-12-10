@@ -1,0 +1,9 @@
+# Cloudflare Pages response headers for the Detonate AI frontend.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/demo/*
+  Cache-Control: public, max-age=3600
