@@ -1,8 +1,13 @@
 <script setup>
 // Screen 3: one big light, one plain sentence, and the reasons.
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { documentBoxes, hopsByLink } from '../evidence.js'
 import { useCheckStore } from '../stores/check.js'
+
+// Loaded only when a result needs them (PDF.js is large), so the first screen stays fast on a phone.
+const DocumentViewer = defineAsyncComponent(() => import('./DocumentViewer.vue'))
+const RedirectMap = defineAsyncComponent(() => import('./RedirectMap.vue'))
 
 const store = useCheckStore()
 const { locale, te } = useI18n()
@@ -20,7 +25,9 @@ const headline = computed(() => (locale.value === 'hi' ? verdict.value.headline_
 const ruleReasons = computed(() => verdict.value.reasons.filter((r) => r.source !== 'ai'))
 const aiReasons = computed(() => verdict.value.reasons.filter((r) => r.source === 'ai'))
 const evidence = (type) => verdict.value.evidence.filter((e) => e.type === type)
-const lastPage = computed(() => evidence('hop').filter((h) => h.screenshot).at(-1))
+const maps = computed(() => hopsByLink(verdict.value.evidence))
+const boxes = computed(() => documentBoxes(verdict.value.evidence))
+const showDocument = computed(() => store.file?.type === 'application/pdf' && boxes.value.length > 0)
 const clauses = computed(() => evidence('clause'))
 const qrPayees = computed(() => evidence('qr').map((q) => q.upi).filter(Boolean))
 
@@ -86,12 +93,15 @@ function title(reason) {
       </ul>
     </div>
 
-    <figure v-if="lastPage" class="rounded-2xl bg-white p-5">
-      <figcaption class="mb-3 text-xl font-bold">{{ $t('result.lastPage') }}</figcaption>
-      <img :src="`data:image/jpeg;base64,${lastPage.screenshot}`" :alt="lastPage.url"
-           class="w-full rounded-xl border border-slate-200" />
-      <p class="mt-2 break-all text-base text-slate-500">{{ lastPage.url }}</p>
-    </figure>
+    <div v-for="(hops, link) in maps" :key="link" class="rounded-2xl bg-white p-5">
+      <h3 class="mb-3 text-2xl font-bold">🗺️ {{ $t('map.title') }}</h3>
+      <RedirectMap :hops="hops" />
+    </div>
+
+    <div v-if="showDocument" class="rounded-2xl bg-white p-5">
+      <h3 class="mb-3 text-2xl font-bold">🔍 {{ $t('viewer.title') }}</h3>
+      <DocumentViewer :file="store.file" :boxes="boxes" />
+    </div>
 
     <button
       data-test="again"

@@ -17,6 +17,8 @@ scam detection
 - `frontend/` — Vue 3 + Vite + Tailwind + Pinia + vue-i18n (English / Hindi)
   - three screens: drop zone → live helpers (Server-Sent Events) → red / amber / green result
   - `src/stores/check.js` — follows one check; `src/i18n/` — all text, plus a title per rule code
+  - `src/components/RedirectMap.vue` — Vue Flow map of every page a link went through, the dangerous one in red
+  - `src/components/DocumentViewer.vue` — PDF.js page with tappable boxes on trap clauses and hidden text
 - `demo-samples/` — fake test pages with made-up brands only
 
 ## Run locally

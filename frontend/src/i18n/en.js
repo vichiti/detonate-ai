@@ -45,11 +45,39 @@ export default {
     level: { safe: 'LOOKS OK', caution: 'CAREFUL', danger: 'STOP', block: 'STOP' },
     why: 'Why',
     aiNoticed: 'Our AI also noticed',
-    lastPage: 'The page the link ends on',
     clauses: 'Clauses to read before signing',
     clause: 'Clause {n}',
     qr: 'The QR code really pays',
     again: 'Check something else',
+  },
+
+  map: {
+    title: 'Where the link took us',
+    noPage: 'No page shown, moved straight on',
+    close: 'Close',
+    move: {
+      initial: 'opened', http: 'server redirect', js: 'hidden script', meta: 'page redirect',
+      refresh_header: 'page redirect', form: 'form', click: 'click', other: 'moved on',
+    },
+    danger: {
+      asks_for_secrets: 'Asks for your private details',
+      sends_elsewhere: 'Sends what you type to another site',
+      blocked: 'Tried to reach something we blocked',
+      download: 'Tried to download a file',
+    },
+  },
+
+  viewer: {
+    title: 'Where it is in the document',
+    page: 'Page {n}',
+    tap: 'Tap a box to see why it is marked.',
+    hidden: 'Hidden text',
+    failed: 'Could not show the document.',
+    kinds: {
+      tiny_font: 'tiny font, too small to read',
+      low_contrast: 'same colour as the background',
+      off_page: 'placed outside the page',
+    },
   },
 
   errors: {

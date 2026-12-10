@@ -147,9 +147,24 @@ async def classify_with_claude(client, text=None, data=None, content_type=None):
 # ---------------------------------------------------------------- the helpers
 
 
+def hop_danger(hop, report):
+    """Why this one page is dangerous, if it is (the UI outlines it red)."""
+    forms = hop.get("forms") or []
+    if any(form.get("cross_origin") and {f["kind"] for f in form.get("fields", [])} & SECRET_KINDS for form in forms):
+        return "sends_elsewhere"
+    if any({f["kind"] for f in form.get("fields", [])} & SECRET_KINDS for form in forms):
+        return "asks_for_secrets"
+    if hop.get("blocked"):
+        return "blocked"
+    if hop is report["hops"][-1] and report.get("downloads_blocked"):
+        return "download"
+    return None
+
+
 def link_evidence(report):
     evidence = [{"type": "hop", "index": h["index"], "url": h["url"], "arrived_by": h["arrived_by"],
-                 "status": h.get("status"), "screenshot": h.get("screenshot")} for h in report.get("hops", [])]
+                 "status": h.get("status"), "screenshot": h.get("screenshot"), "danger": hop_danger(h, report)}
+                for h in report.get("hops", [])]
     for hop in report.get("hops", []):
         for form in hop.get("forms") or []:
             kinds = sorted({f["kind"] for f in form.get("fields", [])} & SECRET_KINDS)
@@ -177,6 +192,19 @@ async def run_link(n, url, tools, report):
     return Part(name, "link", verdict, link_evidence(result), url=url)
 
 
+def hidden_text_evidence(prescan):
+    """Hidden-text findings that have a place on a page; several findings on one spot become one box."""
+    boxes = {}
+    for finding in prescan:
+        if finding.get("bbox") and finding.get("page"):
+            key = (finding["page"], tuple(round(v, 1) for v in finding["bbox"]))
+            item = boxes.setdefault(key, {"type": "hidden_text", "page": key[0], "bbox": list(key[1]),
+                                          "text": finding["text"], "kinds": [], "details": []})
+            item["kinds"].append(finding["kind"])
+            item["details"].append(finding["detail"])
+    return list(boxes.values())
+
+
 def unreadable(name, kind, problem):
     reason = Reason("doc.not_fully_checked", Level.CAUTION,
                     f"We could not check the whole document, so it can't be marked safe. {problem}")
@@ -192,6 +220,7 @@ async def run_bill(data, content_type, tools, report):
             evidence.append({"type": "invoice", "vendor": result["invoice"].get("vendor_name"),
                              "pay_to": result["invoice"].get("payee_name"),
                              "total": result["invoice"].get("grand_total")})
+        evidence += hidden_text_evidence(result["prescan"])
         part = Part("bill", "bill", verdict_from_dict(result["verdict"]), evidence)
     except UnsupportedFile as exc:
         part = unreadable("bill", "bill", str(exc))
@@ -206,6 +235,7 @@ async def run_contract(data, tools, report):
         evidence = [{"type": "clause", **{k: trap[k] for k in ("clause_id", "number", "title", "name", "category",
                                                                 "severity", "explanation", "boxes")}}
                     for trap in result["traps"]]
+        evidence += hidden_text_evidence(result["prescan"])
         part = Part("contract", "contract", verdict_from_dict(result["verdict"]), evidence)
     except UnsupportedContract as exc:
         part = unreadable("contract", "contract", str(exc))

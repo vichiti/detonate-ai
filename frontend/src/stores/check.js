@@ -22,12 +22,14 @@ export const useCheckStore = defineStore('check', {
     hops: [],
     verdict: null,
     error: null, // an i18n key
+    file: null, // the uploaded file, kept in the browser for the document viewer
     stop: null,
   }),
 
   actions: {
     async check(input) {
       this.reset()
+      this.file = input.file || null
       this.screen = 'live'
       try {
         const job = await startCheck(input)

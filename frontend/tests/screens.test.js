@@ -86,7 +86,6 @@ describe('result screen', () => {
     const reasons = wrapper.findAll('[data-test=reasons] li').map((li) => li.find('p').text())
     expect(reasons).toEqual(['Asks for card details and OTP together', 'Imitates a well-known company', 'Rushes you to act'])
     expect(wrapper.text()).toContain('Courier name spelled wrong in the link') // the AI's own note, labelled
-    expect(wrapper.find('img').attributes('src')).toBe('data:image/jpeg;base64,AAAA')
   })
 
   it('in Hindi', async () => {
