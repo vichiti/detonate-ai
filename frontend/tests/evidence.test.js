@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import en from '../src/i18n/en.js'
 import { describe, expect, it, vi } from 'vitest'
 import DocumentViewer from '../src/components/DocumentViewer.vue'
 import RedirectMap from '../src/components/RedirectMap.vue'
@@ -45,6 +46,14 @@ describe('evidence helpers', () => {
     expect(edges.map((e) => [e.source, e.target, e.label])).toEqual([
       ['hop-0', 'hop-1', 'moved: http'], ['hop-1', 'hop-2', 'moved: js']])
     expect(height).toBe(3 * CARD.height + 2 * CARD.gap)
+  })
+
+  it('labels pages the browser agent reached (flag on) as tried with fake data', () => {
+    const found = { type: 'hop', item: 'link 1', index: 3, url: `${LINK}/confirm?id=QS4821`,
+                    arrived_by: 'http', found_by: 'browser_agent' }
+    const { edges } = mapOf([...HOPS, found], (how) => `moved: ${how}`)
+    expect(edges.at(-1).label).toBe('moved: agent')
+    expect(en.map.move.agent).toBe('Claude tried it with fake data')
   })
 
   it('groups hops by link and shortens addresses', () => {

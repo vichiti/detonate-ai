@@ -163,49 +163,60 @@ class Detonation:
 
     # ---- run ---------------------------------------------------------------
 
-    async def run(self, playwright, url):
+    async def open(self, playwright, url):
+        """Start the hardened browser, open url and wait until redirects go quiet. Call close() after."""
         # All browser traffic goes through our proxy, which re-checks every
         # connection (including redirects) against the private-IP rules.
-        proxy = await EgressProxy(self.allow, self.record_block).start()
-        browser = await playwright.chromium.launch(
+        self.proxy = await EgressProxy(self.allow, self.record_block).start()
+        self.browser = await playwright.chromium.launch(
             chromium_sandbox=True,
-            proxy={"server": f"http://127.0.0.1:{proxy.port}"},
+            proxy={"server": f"http://127.0.0.1:{self.proxy.port}"},
         )
+        self.context = context = await self.browser.new_context(
+            accept_downloads=False,
+            service_workers="block",
+            viewport=VIEWPORT,
+        )
+        await context.route("**/*", self.guard_request)
+        await context.route_web_socket("**/*", self.guard_websocket)
+
+        self.page = page = await context.new_page()
+        cdp = await context.new_cdp_session(page)
+        frame_tree = await cdp.send("Page.getFrameTree")
+        self.main_frame_id = frame_tree["frameTree"]["frame"]["id"]
+        cdp.on("Page.frameRequestedNavigation", self.on_navigation_requested)
+        await cdp.send("Page.enable")
+
+        page.on("request", self.on_request)
+        page.on("response", self.on_response)
+        page.on("load", self.on_load)
+        page.on("download", self.on_download)
+
         try:
-            context = await browser.new_context(
-                accept_downloads=False,
-                service_workers="block",
-                viewport=VIEWPORT,
-            )
-            await context.route("**/*", self.guard_request)
-            await context.route_web_socket("**/*", self.guard_websocket)
+            await page.goto(url, wait_until="load")
+        except Exception as exc:
+            self.result["error"] = str(exc).splitlines()[0]
+        await self.settle()
 
-            self.page = page = await context.new_page()
-            cdp = await context.new_cdp_session(page)
-            frame_tree = await cdp.send("Page.getFrameTree")
-            self.main_frame_id = frame_tree["frameTree"]["frame"]["id"]
-            cdp.on("Page.frameRequestedNavigation", self.on_navigation_requested)
-            await cdp.send("Page.enable")
+    async def settle(self, quiet=SETTLE_SECONDS):
+        """Keep watching for JS / meta redirects until nothing has navigated for `quiet` seconds."""
+        while time.monotonic() - self.last_navigation < quiet:
+            await asyncio.sleep(0.25)
+        if self.tasks:
+            await asyncio.wait(self.tasks, timeout=5)
 
-            page.on("request", self.on_request)
-            page.on("response", self.on_response)
-            page.on("load", self.on_load)
-            page.on("download", self.on_download)
+    async def close(self):
+        self.result["final_url"] = self.page.url if hasattr(self, "page") else None
+        if hasattr(self, "browser"):
+            await self.browser.close()
+        if hasattr(self, "proxy"):
+            await self.proxy.close()
 
-            try:
-                await page.goto(url, wait_until="load")
-            except Exception as exc:
-                self.result["error"] = str(exc).splitlines()[0]
-
-            # Keep watching for JS / meta redirects until things go quiet.
-            while time.monotonic() - self.last_navigation < SETTLE_SECONDS:
-                await asyncio.sleep(0.25)
-            if self.tasks:
-                await asyncio.wait(self.tasks, timeout=5)
+    async def run(self, playwright, url):
+        try:
+            await self.open(playwright, url)
         finally:
-            self.result["final_url"] = self.page.url if hasattr(self, "page") else None
-            await browser.close()
-            await proxy.close()
+            await self.close()
 
 
 async def detonate(url, allow=(), deadline=DEADLINE_SECONDS, on_hop=None):

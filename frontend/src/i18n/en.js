@@ -58,6 +58,7 @@ export default {
     move: {
       initial: 'opened', http: 'server redirect', js: 'hidden script', meta: 'page redirect',
       refresh_header: 'page redirect', form: 'form', click: 'click', other: 'moved on',
+      agent: 'Claude tried it with fake data',
     },
     danger: {
       asks_for_secrets: 'Asks for your private details',

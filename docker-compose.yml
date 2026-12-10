@@ -6,6 +6,7 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       SANDBOX_URL: http://sandbox:9000
+      BROWSER_AGENT: ${BROWSER_AGENT:-0}  # optional Claude browser agent, off unless 1 (shell or .env)
     env_file:
       - path: .env
         required: false

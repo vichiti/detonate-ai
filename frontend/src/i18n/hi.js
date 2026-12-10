@@ -58,6 +58,7 @@ export default {
     move: {
       initial: 'खोला', http: 'सर्वर ने भेजा', js: 'छिपी स्क्रिप्ट', meta: 'पेज ने भेजा',
       refresh_header: 'पेज ने भेजा', form: 'फ़ॉर्म', click: 'क्लिक', other: 'आगे बढ़ा',
+      agent: 'Claude ने नकली जानकारी से आज़माया',
     },
     danger: {
       asks_for_secrets: 'आपकी निजी जानकारी माँगता है',

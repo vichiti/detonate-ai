@@ -9,7 +9,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
 
-COPY netguard.py egress_proxy.py detonate.py forms.js service.py ./
+COPY netguard.py egress_proxy.py detonate.py forms.js refs.js browse.py service.py ./
 
 USER pwuser
 EXPOSE 9000

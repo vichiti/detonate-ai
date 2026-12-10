@@ -5,8 +5,10 @@ Used by POST /detonate (one link, plain JSON) and by the orchestrator (live hops
 
 import json
 
+import anthropic
 import httpx2
 
+from app.agents.browse import BrowseProblem, browse_link, merge
 from app.guardian.rules import check_link
 
 
@@ -53,11 +55,13 @@ def sandbox_answer(status, body):
     raise SandboxProblem(502, "sandbox run failed")
 
 
-async def check_link_url(url, sandbox, checker, on_hop=None, strict=True):
+async def check_link_url(url, sandbox, checker, on_hop=None, strict=True, browser=None, on_browse=None):
     """Sandbox report + domain checks + verdict.
 
     strict=False (orchestrator): if the sandbox can't open the link, still return the domain
     checks, with the link marked "not checked fully" (never safe) instead of raising.
+    browser: a Claude client when the optional browser agent is on (BROWSER_AGENT=1). It then
+    clicks through the page with fake data, and the pages it reaches are added for the rules.
     """
     first_host = checker.start(url)  # domain checks run while the sandbox works
     try:
@@ -68,8 +72,21 @@ async def check_link_url(url, sandbox, checker, on_hop=None, strict=True):
                 raise
             report = {"input_url": url, "final_url": None, "timed_out": problem.status == 504,
                       "error": str(problem), "hops": [], "blocked_requests": [], "downloads_blocked": []}
+        if browser is not None and report.get("hops") and not report.get("error"):
+            report = await try_browser_agent(url, sandbox, browser, report, on_hop, on_browse)
         report["domain_checks"] = await checker.finish(url, report, first_host)
         report["verdict"] = check_link(report).to_dict()  # rules.py has the final say
         return report
     finally:
         first_host.cancel()  # no-op if it already finished
+
+
+async def try_browser_agent(url, sandbox, client, report, on_hop, on_browse):
+    """Run the browser agent; if it fails, keep the plain report (and say why)."""
+    if on_browse:
+        await on_browse()
+    try:
+        found = await browse_link(url, sandbox, client, on_hop)
+    except (BrowseProblem, anthropic.APIError) as problem:
+        return {**report, "browser_agent": {"status": f"not run: {str(problem)[:200]}", "new_pages": 0}}
+    return merge(report, found)

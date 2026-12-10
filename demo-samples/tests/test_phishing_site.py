@@ -49,8 +49,29 @@ def test_page_c_has_otp_form(port):
     assert 'name="otp"' in html
 
 
-def test_form_submit_shows_done_page(port):
-    status, _, html = request(port, "POST", "/verify", body="mobile=9999999999&otp=123456")
+def test_fee_form_leads_to_the_hidden_step(port):
+    status, location, _ = request(port, "POST", "/verify", body="mobile=9000000000&otp=123456")
+    assert status == 303
+    assert location == "/confirm?id=QS4821"
+
+
+def test_hidden_step_asks_for_upi_pin_and_offers_an_app(port):
+    status, _, html = request(port, "GET", "/confirm?id=QS4821")
+    assert status == 200
+    assert 'name="upi_pin"' in html
+    assert 'href="/app/quickship-helper.apk"' in html
+
+
+def test_app_link_is_a_harmless_download(port):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    conn.request("GET", "/app/quickship-helper.apk")
+    response = conn.getresponse()
+    assert response.getheader("Content-Disposition").startswith("attachment")
+    assert response.read() == b"demo file, not an app"
+
+
+def test_hidden_step_submit_shows_done_page(port):
+    status, _, html = request(port, "POST", "/confirm", body="upi_pin=0000")
     assert status == 200
     assert "Payment received" in html
 

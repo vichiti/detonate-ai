@@ -110,3 +110,21 @@ Then in a new Claude Code session: *"Check this link: http://quickshlp-courier.t
   }
 }
 ```
+
+## Optional: Claude browser agent (bonus, off by default)
+
+Plain Playwright only watches a link. With `BROWSER_AGENT=1`, Claude Sonnet 5.5 with the browser use
+tool (`browser_toolset_20260801`) also clicks through the page's buttons and forms in the same sandbox,
+so the Guardian judges the hidden steps too. On sample 1 it fills the fee form with fake data and
+reaches `/confirm`, which asks for a UPI PIN: the verdict goes from DANGER to BLOCK.
+
+```bash
+BROWSER_AGENT=1 docker compose up -d --build server sandbox
+```
+
+(or put `BROWSER_AGENT=1` in `.env`). Limits are enforced by the sandbox executor (`sandbox/browse.py`),
+not by the prompt: it types only fake canary data (test card 4111 1111 1111 1111, mobile 9000000000,
+OTP 123456, PIN 0000, ...), never runs page JavaScript or uploads files, only goes back/reloads or to
+sites the link already led to, blocks downloads, and kills the session after 30 seconds. It may press a
+scam page's "Pay" button, but only with that fake data, so no money can move. Claude's pages are
+evidence for `rules.py`; its own words never set a level. Code: `server/app/agents/browse.py`.

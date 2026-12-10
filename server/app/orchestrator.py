@@ -18,6 +18,7 @@ import pymupdf
 
 from app.agents.bill import UnsupportedFile, check_bill_file
 from app.agents.contract import UnsupportedContract, scan_contract
+from app.agents.browse import enabled as browser_agent_enabled
 from app.agents.link import check_link_url
 from app.guardian.final import Part, final_verdict, verdict_from_dict
 from app.guardian.levels import Level, Reason, Verdict
@@ -163,8 +164,11 @@ def hop_danger(hop, report):
 
 def link_evidence(report):
     evidence = [{"type": "hop", "index": h["index"], "url": h["url"], "arrived_by": h["arrived_by"],
-                 "status": h.get("status"), "screenshot": h.get("screenshot"), "danger": hop_danger(h, report)}
+                 "status": h.get("status"), "screenshot": h.get("screenshot"), "danger": hop_danger(h, report),
+                 **({"found_by": h["found_by"]} if h.get("found_by") else {})}
                 for h in report.get("hops", [])]
+    if report.get("browser_agent"):  # what the optional browser agent did (a note, never a level)
+        evidence.append({"type": "browser_agent", **report["browser_agent"]})
     for hop in report.get("hops", []):
         for form in hop.get("forms") or []:
             kinds = sorted({f["kind"] for f in form.get("fields", [])} & SECRET_KINDS)
@@ -185,7 +189,13 @@ async def run_link(n, url, tools, report):
     async def on_hop(hop):
         await report("hop", {"item": name, **hop})
 
-    result = await check_link_url(url, tools.sandbox, tools.checker, on_hop=on_hop, strict=False)
+    async def on_browse():
+        await report("step", {"helper": "link", "item": name, "status": "working", "url": url,
+                              "detail": "Claude is trying the page's buttons with fake data"})
+
+    browser = tools.claude if browser_agent_enabled() else None
+    result = await check_link_url(url, tools.sandbox, tools.checker, on_hop=on_hop, strict=False,
+                                  browser=browser, on_browse=on_browse)
     verdict = verdict_from_dict(result["verdict"])
     await report("step", {"helper": "link", "item": name, "status": "done", "level": str(verdict.level),
                           "detail": result.get("error")})

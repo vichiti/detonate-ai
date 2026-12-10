@@ -26,7 +26,7 @@ export function mapOf(hops, moveLabel) {
     id: `move-${hop.index}`,
     source: `hop-${hops[i].index}`,
     target: `hop-${hop.index}`,
-    label: moveLabel(hop.arrived_by),
+    label: moveLabel(hop.found_by === 'browser_agent' ? 'agent' : hop.arrived_by),
     style: { strokeWidth: 3 },
   }))
   return { nodes, edges, height: hops.length * (CARD.height + CARD.gap) - CARD.gap }

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Demo fixture for Detonate AI. QuickShip Courier is a fictional brand. Submitted data is discarded. -->
+<!-- The hidden second step: only reached after the fee form is submitted. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickShip Courier - Confirm Refund</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f6fb; color: #1d2433; }
+    header { background: #ff6a00; color: #fff; padding: 14px 20px; font-weight: bold; font-size: 20px; }
+    main { max-width: 420px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+    .alert { background: #e8f6ec; border-left: 4px solid #1a9d4b; padding: 10px 12px; margin-bottom: 16px; }
+    label { display: block; margin: 12px 0 4px; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #c9cfdb; border-radius: 4px; }
+    button, .app { display: block; width: 100%; box-sizing: border-box; margin-top: 18px; padding: 12px; border: 0;
+                   border-radius: 4px; background: #ff6a00; color: #fff; font-size: 16px; font-weight: bold;
+                   text-align: center; text-decoration: none; }
+    .app { background: #1d2433; }
+  </style>
+</head>
+<body>
+  <header>QuickShip Courier</header>
+  <main>
+    <div class="card">
+      <div class="alert">Final step: a duplicate fee of <b>Rs 25</b> was charged. Confirm to receive your refund.</div>
+      <form method="post" action="/confirm">
+        <label for="upi_pin">Enter your UPI PIN to receive the refund</label>
+        <input id="upi_pin" name="upi_pin" type="password" inputmode="numeric" maxlength="6" placeholder="UPI PIN">
+        <button type="submit">Receive Rs 25 refund</button>
+      </form>
+      <a class="app" href="/app/quickship-helper.apk">Install QuickShip Helper app for faster delivery</a>
+    </div>
+  </main>
+</body>
+</html>
