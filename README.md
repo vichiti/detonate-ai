@@ -19,6 +19,7 @@ scam detection
   - `src/stores/check.js` — follows one check; `src/i18n/` — all text, plus a title per rule code
   - `src/components/RedirectMap.vue` — Vue Flow map of every page a link went through, the dangerous one in red
   - `src/components/DocumentViewer.vue` — PDF.js page with tappable boxes on trap clauses and hidden text
+  - `src/components/RescueChecklist.vue` — after a red verdict: "already shared an OTP or paid?" → 7 tick-box rescue steps (1930, cybercrime.gov.in, bank, PINs, apps, Sanchar Saathi, proof); numbers are fixed in `src/rescue.js`, never taken from the message
 - `demo-samples/` — fake test pages with made-up brands only
 
 ## Run locally

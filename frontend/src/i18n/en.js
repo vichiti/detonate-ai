@@ -80,6 +80,47 @@ export default {
     },
   },
 
+  rescue: {
+    question: 'Did you already share an OTP, send money, or install an app?',
+    yes: 'Yes',
+    no: 'No',
+    safe: 'Good. Don’t open the link, pay or reply. Delete the message and block the sender.',
+    change: 'Change answer',
+    actNow: 'Don’t panic. Act now, in this order. Tick each step when it is done.',
+    progress: '{done} of {total} done',
+    call: 'Call',
+    allDone: 'All steps done. Keep your complaint number safe.',
+    steps: {
+      call_1930: {
+        title: 'Call 1930 now',
+        how: 'National Cyber Crime Helpline. Calling in the first hours gives the best chance to stop the money.',
+      },
+      report_online: {
+        title: 'Report it on cybercrime.gov.in',
+        how: 'Choose “Report financial fraud”. Write down the complaint number.',
+      },
+      block_bank: {
+        title: 'Call your bank to block card, UPI and net banking',
+        how: 'Use only the number on the back of your card or in your bank’s official app. Never a number from the message or a search ad.',
+      },
+      change_pins: {
+        title: 'Change your UPI PIN and passwords',
+        how: 'UPI PIN in your UPI app. Then email, net banking and any password you typed on that page.',
+      },
+      remove_apps: {
+        title: 'Uninstall screen-sharing or remote-control apps',
+        how: 'Any app a caller asked you to install (screen share, “support” apps). Then restart your phone.',
+      },
+      report_number: {
+        title: 'Report the number on Sanchar Saathi (Chakshu)',
+        how: 'Report the SMS or caller’s number as fraud.',
+      },
+      save_proof: {
+        title: 'Save screenshots and transaction IDs',
+        how: 'The message, the sender’s number, UPI / transaction IDs and bank SMS. Police and the bank will ask for them.',
+      },
+    },
+  },
   errors: {
     network: 'Could not reach the checker. Is it running?',
     busy: 'The checker is busy. Please try again in a moment.',

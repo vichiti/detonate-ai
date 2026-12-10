@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { documentBoxes, hopsByLink } from '../evidence.js'
 import { useCheckStore } from '../stores/check.js'
+import RescueChecklist from './RescueChecklist.vue'
 
 // Loaded only when a result needs them (PDF.js is large), so the first screen stays fast on a phone.
 const DocumentViewer = defineAsyncComponent(() => import('./DocumentViewer.vue'))
@@ -53,6 +54,8 @@ function title(reason) {
       </div>
       <p data-test="headline" class="text-center text-2xl font-bold leading-snug">{{ headline }}</p>
     </div>
+
+    <RescueChecklist v-if="['danger', 'block'].includes(verdict.level)" :check-id="verdict.id" />
 
     <div v-if="ruleReasons.length" class="rounded-2xl bg-white p-5">
       <h3 class="mb-3 text-2xl font-bold">{{ $t('result.why') }}</h3>
